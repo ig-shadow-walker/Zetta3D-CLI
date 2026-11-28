@@ -273,8 +273,8 @@ describe('billing', () => {
     const { fetch } = fakeFetch([[`GET ${API}/pricing`, { json: pricing }]])
     const run = await zetta(['billing', 'plans'], { fetch, env: clean })
     expect(run.json().agentPlans).toEqual([
-      { name: 'Agent Plus', aiTokens: 21_500_000, approxHours: '≈ 18 h', price: '€20.00', priceId: 'price_ai_plus' },
-      { name: 'Agent Max', aiTokens: 55_000_000, approxHours: '≈ 46 h', price: '€50.00', priceId: 'price_ai_max' },
+      { name: 'Agent Plus', aiTokens: 21_500_000, price: '€20.00', priceId: 'price_ai_plus' },
+      { name: 'Agent Max', aiTokens: 55_000_000, price: '€50.00', priceId: 'price_ai_max' },
     ])
     expect(run.stdout).not.toContain('secret-engine-id')
     expect(run.stdout).not.toContain('acme_series')

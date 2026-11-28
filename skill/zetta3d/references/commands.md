@@ -335,7 +335,7 @@ Plans, Agent plans, subscription, checkout and billing portal links.
 
 3D plans, credit packs and Agent plans, with what each includes.
 
-There is no free tier: generating needs a 3D plan (or a trial code). Agent plans add AI time for the agents every month, on their own or beside a 3D plan, billed monthly.
+There is no free tier: generating needs a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.
 
 ```
 zetta billing plans [flags]

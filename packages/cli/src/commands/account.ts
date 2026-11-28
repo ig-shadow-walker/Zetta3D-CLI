@@ -21,15 +21,10 @@ const hasPlan = (plan: string | null | undefined) => Boolean(plan) && plan !== '
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '-')
 const num = (n: number) => n.toLocaleString('en')
 
-/**
- * AI tokens as approximate hours of agent work, as the website sells Agent plans: one "AI hour" is a
- * typical hour on the everyday tier. An estimate, so everything that prints it says "≈".
+/*
+ * AI TOKENS ONLY, NO HOURS (2026-11-28). This used to print "≈ N h" beside every token figure, as the
+ * website did; real use spent tokens about eight times faster than that estimate, so both dropped it.
  */
-const AI_HOUR_TOKENS = 1_200_000
-function aiHours(tokens: number): string {
-  const hours = Math.max(0, tokens) / AI_HOUR_TOKENS
-  return hours >= 10 ? `≈ ${Math.round(hours)} h` : hours >= 1 ? `≈ ${Math.round(hours * 10) / 10} h` : `≈ ${Math.round(hours * 60)} min`
-}
 
 const noPlanNote = (trialAvailable: boolean) =>
   `No plan yet, so nothing can be generated. See \`zetta billing plans\`${trialAvailable ? ', or redeem a trial code with `zetta account redeem <code>`' : ''}.`
@@ -197,7 +192,7 @@ export const accountUsage = defineCommand({
     if ('breakdown' in r) {
       const unit = r.meter === 'ai_tokens' ? 'AI tokens' : '3D credits'
       return [
-        `${unit} since ${day(r.since)}: ${num(r.total)} net${r.meter === 'ai_tokens' ? ` (${aiHours(r.total)})` : ''}`,
+        `${unit} since ${day(r.since)}: ${num(r.total)} net`,
         '',
         table(r.byOperation, ['operation', 'amount', 'count']),
         ...(r.byTier.length ? ['', 'By tier:', table(r.byTier, ['tier', 'amount', 'count'])] : []),
@@ -393,7 +388,6 @@ function agentPlanRow(a: AgentPlanPrice) {
   return {
     name: agentTitle(a.name),
     aiTokens: a.aiTokens,
-    approxHours: aiHours(a.aiTokens),
     price: money(a.amount, a.currency),
     priceId: a.priceId,
   }
@@ -403,7 +397,7 @@ export const billingPlans = defineCommand({
   path: ['billing', 'plans'],
   summary: '3D plans, credit packs and Agent plans, with what each includes.',
   description:
-    'There is no free tier: generating needs a 3D plan (or a trial code). Agent plans add AI time for the agents every month, on their own or beside a 3D plan, billed monthly.',
+    'There is no free tier: generating needs a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.',
   kind: 'read',
   auth: false,
   input: z.object({}),
@@ -448,10 +442,10 @@ export const billingPlans = defineCommand({
       ...(r.agentPlans.length
         ? [
             '',
-            'Agent plans (AI time for the agents, monthly):',
+            'Agent plans (AI tokens for the agents, monthly):',
             table(
               r.agentPlans.map((a) => ({ ...a, aiTokens: num(a.aiTokens) })),
-              ['name', ['aiTokens', 'ai tokens/mo'], ['approxHours', 'agent time/mo'], ['price', 'per month']],
+              ['name', ['aiTokens', 'ai tokens/mo'], ['price', 'per month']],
             ),
           ]
         : []),
@@ -522,7 +516,7 @@ export const billingSubscription = defineCommand({
       `Plan: ${r.plan}${r.status ? ` · ${r.status}` : ''}${renew(r.cancelAtPeriodEnd, r.currentPeriodEnd)}`,
       unpaid(r.status) ? 'The last payment failed, so the plan is paused. Update your card: `zetta billing portal`.' : '',
       a
-        ? `Agent plan: ${a.name ? `${a.name} · ` : ''}${num(a.tokens)} AI tokens a month (${aiHours(a.tokens)})${a.status ? ` · ${a.status}` : ''}${renew(a.cancelAtPeriodEnd, a.currentPeriodEnd)}`
+        ? `Agent plan: ${a.name ? `${a.name} · ` : ''}${num(a.tokens)} AI tokens a month${a.status ? ` · ${a.status}` : ''}${renew(a.cancelAtPeriodEnd, a.currentPeriodEnd)}`
         : 'Agent plan: none (see `zetta billing plans`)',
       a && unpaid(a.status) ? "The Agent plan's last payment failed, so its tokens are paused. Update your card: `zetta billing portal`." : '',
       r.manageable ? 'Manage or cancel: zetta billing portal' : '',
@@ -636,7 +630,7 @@ export const billingAgentPlan = defineCommand({
     return { changed: true, agentPlan: row }
   },
   text: (r: { agentPlan: ReturnType<typeof agentPlanRow> }) =>
-    `Switched to ${r.agentPlan.name}: ${num(r.agentPlan.aiTokens)} AI tokens a month (${r.agentPlan.approxHours}), ${r.agentPlan.price} a month.\nThe difference for the rest of this period was charged to your card (or credited, for a smaller plan); the new tokens arrive once the payment is confirmed.`,
+    `Switched to ${r.agentPlan.name}: ${num(r.agentPlan.aiTokens)} AI tokens a month, ${r.agentPlan.price} a month.\nThe difference for the rest of this period was charged to your card (or credited, for a smaller plan); the new tokens arrive once the payment is confirmed.`,
 })
 
 export const billingPortal = defineCommand({
