@@ -125,6 +125,8 @@ const smartConflicts = (input: GenerateInput): string[] => [
   ...(input.pbr === true && input.output === 'geometry' ? ['PBR_NEEDS_TEXTURE'] : []),
   ...(input.textureQuality !== 'standard' && input.output === 'geometry' ? ['TEXTURE_QUALITY_NEEDS_TEXTURE'] : []),
   ...(input.engine === 'np1' && input.polygonType === 'quad' ? ['QUADS_NOT_SUPPORTED'] : []),
+  // No 8K texture on a quad mesh (2026-12-12): HD is its ceiling.
+  ...(input.engine === 'np15' && input.polygonType === 'quad' && input.textureQuality === 'extreme' && input.output === 'textured' ? ['QUAD_NO_8K'] : []),
 ]
 
 describe.each(SMART)('$label', ({ input }) => {

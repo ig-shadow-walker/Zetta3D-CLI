@@ -35,7 +35,7 @@ zetta generate --image chair.png --max-credits 100 --out ./models
 ```
 
 <p align="center">
-  <img alt="A terminal session: pricing a model with --dry-run, generating it from a picture, rigging it as FBX, and exporting an STL locally" src="docs/assets/terminal.svg" width="860">
+  <img alt="A terminal session: pricing a model with --dry-run, generating it from a picture, rigging it, and exporting an STL locally" src="docs/assets/terminal.svg" width="860">
 </p>
 
 ## Highlights
@@ -166,9 +166,10 @@ zetta generate --image chair.png --max-credits 100 --out ./models
 # A model from text
 zetta generate -p "a stylised wooden treasure chest" --quality lowpoly --yes
 
-# Finish it: retopology, then a rig
+# Finish it: retopology, a rig, then animations
 zetta refine retopo 1234 --faces 5000 --yes
-zetta refine rig 1235 --rig-type biped --rig-format fbx --yes --out ./models
+zetta refine rig 1235 --rig-type biped --yes --wait              # a skeleton (GLB)
+zetta refine animate 1236 --animation walk,run --yes --out ./models   # walk and run on it
 
 # Convert locally, for free
 zetta asset export 1235 --format stl --out ./print
@@ -181,8 +182,8 @@ The step-by-step walkthrough is in [docs/getting-started.md](docs/getting-starte
 | | What you can do | Commands |
 |---|---|---|
 | **Generate** | 3D models from text, one picture, or several views (front, back, sides); parts, quad meshes, detail levels; Gaussian-splat objects and worlds | `generate`, `splat` |
-| **Refine** | Retopology to a polygon budget, segmentation into parts, Smart UV, AI texturing, auto-rigging, format conversion | `refine retopo`, `segment`, `uv`, `texture`, `rig`, `convert` |
-| **Pictures** | Generate, edit and combine pictures (ready for 3D if you like), remove backgrounds, make PBR texture maps | `image`, `asset texture-map` |
+| **Refine** | Retopology to a polygon budget, segmentation into parts, Smart UV, AI texturing, auto-rigging, animation, format conversion | `refine retopo`, `segment`, `uv`, `texture`, `rig`, `animate`, `convert` |
+| **Pictures** | Generate, edit and combine pictures up to 8K (ready for 3D if you like), import your own, remove backgrounds, make PBR texture maps | `image`, `asset texture-map` |
 | **Pipelines** | Multi-step recipes (picture → model → retopology → rig), the same as in the web editor; validate, price, and run them over a whole folder | `pipeline`, `run` |
 | **Library** | List, search, wait for, download, share, tag, import and delete your models; export to OBJ, FBX or STL locally | `asset` |
 | **Account** | Credits, usage history, plans, checkout, trial codes, API keys, connected apps | `account`, `billing`, `apikey` |
@@ -275,7 +276,7 @@ Then delete the `# zetta` line the installer added to your shell's startup file.
 | [Getting started](docs/getting-started.md) | From sign-in to a downloaded model, step by step |
 | [Authentication](docs/authentication.md) | Browser sign-in, API keys, the keychain, profiles, CI; plans, trials and billing |
 | [Generating models](docs/generating.md) | Text, picture and multi-view to 3D, every option, splat worlds |
-| [Refining models](docs/refining.md) | Retopology, segmentation, UVs, texturing, rigging, conversion, local export |
+| [Refining models](docs/refining.md) | Retopology, segmentation, UVs, texturing, rigging, animation, conversion, local export |
 | [Your library](docs/library.md) | Listing, waiting, downloading, sharing, tagging, importing, texture maps, deleting |
 | [Images](docs/images.md) | Generating, editing and combining pictures; removing backgrounds |
 | [Pipelines](docs/pipelines.md) | Recipes in YAML, validating, pricing, running and batching |

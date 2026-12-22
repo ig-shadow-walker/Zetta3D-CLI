@@ -64,10 +64,12 @@ describe('compilePipeline', () => {
     ])
     expect(nodeOf(graph, 'photo')).toMatchObject({ settings: { source: null }, request: {} })
     expect(nodeOf(graph, 'model').settings).toEqual(defaultSettings('generate_3d'))
+    // An older recipe's file format is still read, and never sent: a rig comes back as GLB (2026-12-21).
     expect(nodeOf(graph, 'rig')).toMatchObject({
       settings: { rigType: 'biped', spec: 'standard', outFormat: 'fbx' },
-      request: { spec: { postProcess: ['auto_rigging'] }, rigOutFormat: 'fbx' },
+      request: { spec: { postProcess: ['auto_rigging'] } },
     })
+    expect(nodeOf(graph, 'rig').request).not.toHaveProperty('rigOutFormat')
   })
 
   it('compiles every example, and validates it', () => {

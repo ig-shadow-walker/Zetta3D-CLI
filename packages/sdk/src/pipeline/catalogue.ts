@@ -920,7 +920,7 @@ export const NODE_KINDS: Readonly<Record<NodeKind, NodeKindSpec>> = {
           { value: 'glb', label: 'GLB' },
           { value: 'fbx', label: 'FBX' },
         ],
-        description: 'The file the rigged model comes back as.',
+        description: 'No longer used: a rig comes back as GLB, as in the Studio. Still read, so older recipes open.',
       },
     ],
     runInput: NO_RUN_INPUT,

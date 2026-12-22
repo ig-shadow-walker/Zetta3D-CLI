@@ -226,15 +226,14 @@ describe('requestFor — every kind, with its defaults', () => {
 
   it('rigging sends each choice only when it is not the default, and a bone naming for a humanoid only', () => {
     expect(req('rigging')).toEqual({ spec: { postProcess: ['auto_rigging'] } })
+    // `outFormat` is still read from an older recipe, and never sent: a rig comes back as GLB.
     expect(req('rigging', { rigType: 'biped', spec: 'mixamo', outFormat: 'fbx' })).toEqual({
       spec: { postProcess: ['auto_rigging'] },
       rigSpec: 'mixamo',
-      rigOutFormat: 'fbx',
     })
     expect(req('rigging', { rigType: 'quadruped', spec: 'mixamo', outFormat: 'fbx' })).toEqual({
       spec: { postProcess: ['auto_rigging'] },
       rigType: 'quadruped',
-      rigOutFormat: 'fbx',
     })
     for (const spec of ['unity', 'unreal', 'vrm', 'actorcore']) {
       expect(req('rigging', { rigType: 'biped', spec, outFormat: 'glb' }).rigSpec).toBe(spec)

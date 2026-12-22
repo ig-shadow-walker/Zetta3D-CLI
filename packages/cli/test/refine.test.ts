@@ -18,12 +18,18 @@ function api(extra: Array<[string | RegExp, unknown]> = []) {
 describe('zetta refine', () => {
   it('rigs a library asset with neutral bone naming', async () => {
     const { fetch, calls } = api()
-    const run = await zetta(['refine', 'rig', '7', '--rig-spec', 'mixamo', '--rig-format', 'fbx', '--yes'], { fetch, env: { ZETTA_TEST_SIGN_IN: tokenFor() } })
+    const run = await zetta(['refine', 'rig', '7', '--rig-spec', 'mixamo', '--yes'], { fetch, env: { ZETTA_TEST_SIGN_IN: tokenFor() } })
     expect(run.code).toBe(0)
     const create = calls.find((c) => c.method === 'POST' && c.url.endsWith('/3d/generations'))!
-    expect(create.body).toMatchObject({ sourcePostId: 7, rigSpec: 'mixamo', rigOutFormat: 'fbx', origin: 'cli' })
+    expect(create.body).toMatchObject({ sourcePostId: 7, rigSpec: 'mixamo', origin: 'cli' })
     expect(create.body).not.toHaveProperty('rigType')
+    expect(create.body).not.toHaveProperty('rigOutFormat')
     expect((create.body as { spec: { postProcess: string[] } }).spec.postProcess).toEqual(['auto_rigging'])
+  })
+
+  it('no longer takes a rig file format: a rig comes back as GLB (exit 2)', async () => {
+    const run = await zetta(['refine', 'rig', '7', '--rig-format', 'fbx', '--dry-run'], { env: { ZETTA_TEST_SIGN_IN: tokenFor() } })
+    expect(run.code).toBe(2)
   })
 
   it('rejects an unknown bone naming value', async () => {

@@ -16,7 +16,7 @@ export {
   type ApiSubject,
   type CreatedApiKey,
 } from './resources/api-keys'
-export { Trials, type TrialRedeemed } from './resources/trials'
+export { COMPANY_SIZES, Trials, type CompanySize, type TrialRedeemed, type TrialRequest, type TrialRequestInput } from './resources/trials'
 export {
   Billing,
   type AgentPlanPrice,

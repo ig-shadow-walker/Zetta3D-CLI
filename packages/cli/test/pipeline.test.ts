@@ -43,7 +43,8 @@ describe('zetta pipeline', () => {
     const body = calls[0]!.body as { title: string; graph: { nodes: Array<{ kind: string; request?: Record<string, unknown> }> } }
     expect(body.title).toBe('Picture to rigged character')
     expect(body.graph.nodes.map((n) => n.kind)).toEqual(['seed_picture', 'remove_background', 'generate_3d', 'rigging'])
-    expect(body.graph.nodes.find((n) => n.kind === 'rigging')!.request).toMatchObject({ rigOutFormat: 'fbx' })
+    // The recipe's older `format: fbx` still loads, and is never sent: a rig comes back as GLB.
+    expect(body.graph.nodes.find((n) => n.kind === 'rigging')!.request).not.toHaveProperty('rigOutFormat')
     expect(run.json().doc.steps.rig).toMatchObject({ kind: 'rigging', format: 'fbx' })
   })
 

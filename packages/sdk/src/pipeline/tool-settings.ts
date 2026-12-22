@@ -223,7 +223,7 @@ export function smartUvRequest(value: Settings): PostProcessInput {
 
 /**
  * Each choice is sent only when it is not the default; a bone naming is sent for a humanoid only, and
- * one the Studio does not offer never.
+ * one the Studio does not offer never. The file format is never sent: a rig comes back as GLB.
  */
 export function autoRigRequest(value: Settings): PostProcessInput {
   return {
@@ -232,7 +232,8 @@ export function autoRigRequest(value: Settings): PostProcessInput {
     ...(value.rigType === HUMANOID_RIG_TYPE && value.spec !== DEFAULT_RIG_SPEC && isKnownRigSpec(value.spec)
       ? { rigSpec: str(value.spec) }
       : {}),
-    ...(value.outFormat !== DEFAULT_RIG_OUT_FORMAT ? { rigOutFormat: str(value.outFormat) } : {}),
+    // `outFormat` is still read (an older recipe holds it) but never sent: since 2026-12-21 a rig comes
+    // back as GLB, as the Studio's Auto Rig and its pipeline step do.
   }
 }
 

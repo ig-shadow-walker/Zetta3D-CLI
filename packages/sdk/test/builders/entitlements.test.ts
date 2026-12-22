@@ -58,8 +58,9 @@ const LIMITED: ThreeDEntitlements = {
 const IMG = 'https://cdn.example.com/a.png'
 const V = (n: number) => `https://cdn.example.com/view-${n}.png`
 
+/** Zetta N2.5 unless the test names an engine: most gates here (low-poly, quads) are N2.5's. */
 function request(input: GenerateInput): CreateGenerationRequest {
-  const result = buildGenerateRequest(input)
+  const result = buildGenerateRequest({ engine: 'n25', ...input })
   if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('; '))
   return result.request
 }
@@ -75,7 +76,25 @@ describe('no plan, no generating', () => {
     for (const req of [request({ imageUrl: IMG }), request({ engine: 'np1', imageUrl: IMG }), rig.request, splat.request, exported.request]) {
       expect(codes(req, FREE)).toEqual(['PLAN_REQUIRED'])
     }
-    expect(checkEntitlements(request({ imageUrl: IMG }), FREE)[0]?.message).toBe(PLAN_REQUIRED_MESSAGE)
+    // A generation is told which engine a free account may use; anything else gets the server's sentence.
+    expect(checkEntitlements(request({ imageUrl: IMG }), FREE)[0]?.message).toBe(
+      'Zetta N2.5 needs a paid plan. Free accounts generate with Zetta N2 (engine n2) from their free credits; choose a plan for every engine.',
+    )
+    expect(checkEntitlements(request({ engine: 'n3', prompt: 'a lamp' }), FREE)[0]?.message).toMatch(/^Zetta N3 needs a paid plan\. .*engine n2/)
+    expect(checkEntitlements(rig.request, FREE)[0]?.message).toBe(PLAN_REQUIRED_MESSAGE)
+  })
+
+  it('lets a free account make a plain Zetta N2 model, with N2\'s open controls', () => {
+    expect(codes(request({ engine: 'n2', prompt: 'a lamp' }), FREE)).toEqual([])
+    expect(codes(request({ engine: 'n2', imageUrl: IMG, output: 'geometry', quality: 'ultra', faceCount: 1_500_000 }), FREE)).toEqual([])
+    // Four views on N2 whatever the plan's own multi-view cap.
+    const four = request({ engine: 'n2', views: { front: V(1), back: V(2), left: V(3), right: V(4) } })
+    expect(codes(four, { ...FREE, maxMultiViewImages: 0 })).toEqual([])
+    // Private stays paid, and so does a finishing tool in the same request.
+    expect(codes(request({ engine: 'n2', imageUrl: IMG, availability: 'private' }), FREE)).toEqual(['PRIVATE_NOT_AVAILABLE'])
+    const finished = { ...request({ engine: 'n2', imageUrl: IMG }) }
+    finished.spec = { ...finished.spec, postProcess: ['auto_rigging'] }
+    expect(codes(finished, FREE)).toEqual(['PLAN_REQUIRED'])
   })
 
   it('lets a paid plan through', () => {
@@ -161,12 +180,19 @@ describe('ultra detail: a locked rung', () => {
 })
 
 describe('engines', () => {
-  it('refuses N2.5 and the Np line on a plan without them', () => {
-    for (const engine of ['n25', 'np1', 'np15'] as const) {
-      expect(codes(request({ engine, imageUrl: IMG, faceCount: engine === 'n25' ? 500_000 : 1_000 }), LIMITED)).toContain(
-        'MODEL_NOT_AVAILABLE',
-      )
+  it('refuses N3, N2.5 and the Np line on a plan without them', () => {
+    for (const engine of ['n3', 'n25', 'np1', 'np15'] as const) {
+      const faceCount = engine === 'n25' ? 500_000 : engine === 'n3' ? 500_000 : 1_000
+      expect(codes(request({ engine, imageUrl: IMG, faceCount }), LIMITED)).toContain('MODEL_NOT_AVAILABLE')
     }
+  })
+
+  it('opens N3 with N2.5\'s plan flag, as the server does', () => {
+    const n3 = request({ engine: 'n3', imageUrl: IMG })
+    expect(codes(n3, PAID)).toEqual([])
+    const [found] = checkEntitlements(n3, { ...PAID, allowsZettaN25: false })
+    expect(found?.code).toBe('MODEL_NOT_AVAILABLE')
+    expect(found?.message).toMatch(/^Zetta N3 is available on paid plans\./)
   })
 
   it('names the engine it is talking about, and no retired one', () => {

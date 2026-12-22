@@ -1,7 +1,8 @@
 import type { Transport } from '../transport'
-import type { ComposeImageInput, EditImageInput, GenerateImageInput, ImagePost, ImageResult, InlineImage, Page } from '../types'
+import type { ComposeImageInput, EditImageInput, GenerateImageInput, ImagePost, ImageResult, InlineImage, Page, PictureToolInput, PictureToolResult } from '../types'
 
 const IMAGE_TIMEOUT_MS = 180_000
+const PICTURE_TOOL_TIMEOUT_MS = 300_000
 
 /** The PBR maps the Studio's inspector derives from a material's base-colour texture. */
 export const TEXTURE_MAPS = ['normal', 'roughness', 'metalness', 'emissive', 'ao'] as const
@@ -64,6 +65,14 @@ export class Images {
     return undefined
   }
 
+  /**
+   * Adds a picture of your own to the image library (free, any plan): PNG, JPEG or WebP as base64,
+   * without a `data:` prefix. It then works like any library picture (`image:<id>`).
+   */
+  upload(input: { data: string; contentType: 'image/png' | 'image/jpeg' | 'image/webp'; name?: string }): Promise<ImagePost> {
+    return this.transport.request('POST', '/2d/uploads', { body: input, timeoutMs: IMAGE_TIMEOUT_MS, retry: 'never' })
+  }
+
   delete(id: number): Promise<void> {
     return this.transport.request('DELETE', `/2d/${id}`)
   }
@@ -90,5 +99,13 @@ export class Images {
 
   compose(input: ComposeImageInput, idempotencyKey?: string): Promise<ImageResult> {
     return this.transport.request('POST', '/2d/img-compose', { body: input, timeoutMs: IMAGE_TIMEOUT_MS, retry: 'never', ...(idempotencyKey ? { idempotencyKey } : {}) })
+  }
+
+  /**
+   * One of the Image Studio's picture tools — cut out, select, scene, effect, sticker, layers, vector, upscale,
+   * reframe. Counted in pictures as the Studio counts them; layer splits and 8K upscales take longest.
+   */
+  tool(input: PictureToolInput, idempotencyKey?: string): Promise<PictureToolResult> {
+    return this.transport.request('POST', '/2d/tools', { body: input, timeoutMs: PICTURE_TOOL_TIMEOUT_MS, retry: 'never', ...(idempotencyKey ? { idempotencyKey } : {}) })
   }
 }

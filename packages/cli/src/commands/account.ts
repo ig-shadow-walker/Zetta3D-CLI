@@ -1,4 +1,5 @@
 import type { AgentPlanPrice, CreditPool, Pricing, PublicUser, UsageMeter, UsageRecord } from '@zetta3d/sdk'
+import { COMPANY_SIZES } from '@zetta3d/sdk'
 import { z } from 'zod'
 import { openBrowser } from '../auth/browser'
 import type { Context } from '../core/context'
@@ -15,7 +16,10 @@ function credits(user: PublicUser) {
   }
 }
 
-/** `free` and `none` are not plans any more: they cannot generate, whatever credits they still hold. */
+/**
+ * `free` and `none` are not paid plans: their free credits pay for plain Zetta N2 models only, and they
+ * have 10 free pictures; everything else waits for a plan.
+ */
 const hasPlan = (plan: string | null | undefined) => Boolean(plan) && plan !== 'free' && plan !== 'none'
 
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '-')
@@ -27,7 +31,7 @@ const num = (n: number) => n.toLocaleString('en')
  */
 
 const noPlanNote = (trialAvailable: boolean) =>
-  `No plan yet, so nothing can be generated. See \`zetta billing plans\`${trialAvailable ? ', or redeem a trial code with `zetta account redeem <code>`' : ''}.`
+  `Free account: your free credits make Zetta N2 models (\`zetta generate --engine n2\`), and you have 10 free pictures (\`zetta catalog entitlements\` shows how many are left). Everything else needs a plan: \`zetta billing plans\`${trialAvailable ? ', or redeem a trial code with `zetta account redeem <code>`' : ''}.`
 
 interface ShowResult {
   id: number
@@ -88,7 +92,7 @@ export const accountCredits = defineCommand({
   path: ['account', 'credits'],
   summary: 'Your credit balances, per pool.',
   description:
-    '3D credits pay for generations and finishing tools (1 credit = €0.01). AI tokens pay for the agents and AI helpers such as auto-tagging. Spending needs a plan (or a running trial); without one, balances cannot be used.',
+    '3D credits pay for generations and finishing tools (1 credit = €0.01). AI tokens pay for the agents and AI helpers such as auto-tagging. `canSpend` is true on a plan (or a running trial); a free account (`canSpend` false) spends its free 3D credits on Zetta N2 models only.',
   kind: 'read',
   input: z.object({}),
   async run(ctx) {
@@ -105,7 +109,9 @@ export const accountCredits = defineCommand({
         ],
         ['pool', 'total', 'monthly', ['bonusMonthly', 'monthly bonus'], 'bonus', 'purchased'],
       ),
-      r.canSpend ? '' : 'No plan: these balances cannot be spent until you choose one (`zetta billing plans`) or redeem a trial code (`zetta account redeem <code>`).',
+      r.canSpend
+        ? ''
+        : 'Free account: these 3D credits pay for Zetta N2 models (`zetta generate --engine n2`). Everything else needs a plan (`zetta billing plans`) or a trial code (`zetta account redeem <code>`).',
     ]
       .filter(Boolean)
       .join('\n'),
@@ -209,9 +215,9 @@ export const accountUsage = defineCommand({
 
 export const accountRedeem = defineCommand({
   path: ['account', 'redeem'],
-  summary: 'Redeem a trial code: 10 days of the Basic plan, free.',
+  summary: 'Redeem a trial code: 7 days of the Basic plan, free.',
   description:
-    'For accounts without a plan that have not had a trial. Any shape works: ZETTA-7KQ2-M9XD, lower case, without dashes, or the whole link with ?trial=. Needs a browser sign-in.',
+    'For accounts without a plan that have not had a trial. Any shape works: ZETTA-7KQ2-M9XD, lower case, without dashes, or the whole link with ?trial=. No code? Ask for one with `zetta account trial-request`. Needs a browser sign-in.',
   kind: 'write',
   positionals: [{ name: 'code', required: true }],
   input: z.object({
@@ -224,6 +230,65 @@ export const accountRedeem = defineCommand({
   },
   text: (r: { plan: string; trialEndsAt: string }) =>
     `Trial started: the ${r.plan} plan, free until ${day(r.trialEndsAt)}. Subscribe before then to keep it: \`zetta billing plans\`.`,
+})
+
+interface TrialRequestResult {
+  request: { id: number; status: 'processing' | 'accepted' | 'denied'; company: string; createdAt: string; code: string | null } | null
+}
+
+const TRIAL_STATUS_TEXT: Record<string, string> = {
+  processing: 'is being reviewed. The code is emailed to you once it is accepted.',
+  accepted: 'was accepted.',
+  denied: 'was not accepted.',
+}
+
+function renderTrialRequest(r: TrialRequestResult): string {
+  if (!r.request) return 'You have not asked for a trial code. Ask with: zetta account trial-request --company … (see --help).'
+  const { request } = r
+  const lines = [`Your trial request for ${request.company} (${day(request.createdAt)}) ${TRIAL_STATUS_TEXT[request.status] ?? request.status}`]
+  if (request.code) lines.push(`Your code: ${request.code}. Start the trial with: zetta account redeem ${request.code}`)
+  return lines.join('\n')
+}
+
+export const accountTrialRequest = defineCommand({
+  path: ['account', 'trial-request'],
+  summary: 'Ask for a trial code (7 days of Basic, free), or see where your request stands.',
+  description: [
+    'With no options it shows your latest request: being reviewed, accepted (with its code while it can be used) or not accepted.',
+    'To ask, give all five: --company, --website, --country (two letters, e.g. NL), --company-size and --plan (what you will test, 10–1,000 characters). The team reviews it, and an accepted code is emailed to you.',
+    'For free accounts that have not had a trial. Needs a browser sign-in.',
+  ].join('\n'),
+  kind: 'write',
+  input: z.object({
+    company: z.string().trim().min(2).max(160).optional().describe('Your company.'),
+    website: z.string().trim().max(300).optional().describe('Its website (http or https).'),
+    country: z.string().trim().length(2).optional().describe('Your country as two letters (ISO 3166-1), e.g. NL, DE, US.'),
+    companySize: z.enum(COMPANY_SIZES).optional().describe(`How many people: ${COMPANY_SIZES.join(', ')}.`),
+    plan: z.string().trim().min(10).max(1000).optional().describe('What you plan to test with Zetta 3D.'),
+  }),
+  examples: [
+    'zetta account trial-request',
+    'zetta account trial-request --company "Acme Games" --website https://acme.example --country NL --company-size 2-10 --plan "Props and characters for our next game, rigged for Unity"',
+  ],
+  async run(ctx, input): Promise<TrialRequestResult & { sent: boolean }> {
+    const given = { company: input.company, website: input.website, country: input.country, companySize: input.companySize, plan: input.plan }
+    const named = Object.entries(given).filter(([, value]) => value !== undefined)
+    const trials = (await ctx.sessionClient('Asking for a trial code')).trials
+    if (named.length === 0) return { sent: false, request: await trials.myRequest() }
+    const missing = Object.entries(given).filter(([, value]) => value === undefined).map(([key]) => `--${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`)
+    if (missing.length > 0) throw usageError(`To ask for a trial code, also give ${missing.join(', ')}.`)
+    let website = input.website!
+    if (!/^https?:\/\//i.test(website)) website = `https://${website}`
+    const request = await trials.request({
+      company: input.company!,
+      website,
+      country: input.country!.toUpperCase(),
+      companySize: input.companySize!,
+      plan: input.plan!,
+    })
+    return { sent: true, request }
+  },
+  text: (r: TrialRequestResult & { sent: boolean }) => (r.sent ? `Sent. ${renderTrialRequest(r)}` : renderTrialRequest(r)),
 })
 
 const CLIENT_NAMES: Record<string, string> = {
@@ -397,7 +462,7 @@ export const billingPlans = defineCommand({
   path: ['billing', 'plans'],
   summary: '3D plans, credit packs and Agent plans, with what each includes.',
   description:
-    'There is no free tier: generating needs a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.',
+    'Free accounts get free credits for Zetta N2 models and 10 free pictures; every other engine, the finishing tools, pipelines and more pictures need a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.',
   kind: 'read',
   auth: false,
   input: z.object({}),
@@ -451,7 +516,7 @@ export const billingPlans = defineCommand({
         : []),
       '',
       'Buy: zetta billing checkout <plan> [--yearly] · --pack <credits> · --agent <name>',
-      'No plan yet? A trial code gives 10 days of Basic: zetta account redeem <code>',
+      'No plan yet? A trial code gives 7 days of Basic: zetta account redeem <code> (no code? zetta account trial-request)',
     ].join('\n'),
 })
 
@@ -646,5 +711,5 @@ export const billingPortal = defineCommand({
   text: (r: { url: string; opened: boolean }) => (r.opened ? 'Opened the billing portal.' : `Manage billing here:\n${r.url}`),
 })
 
-export const accountCommands = [accountShow, accountCredits, accountUsage, accountRedeem, accountConnections, accountOnboarding, accountEarlyAccess, accountDelete]
+export const accountCommands = [accountShow, accountCredits, accountUsage, accountRedeem, accountTrialRequest, accountConnections, accountOnboarding, accountEarlyAccess, accountDelete]
 export const billingCommands = [billingPlans, billingSubscription, billingCheckout, billingAgentPlan, billingPortal]

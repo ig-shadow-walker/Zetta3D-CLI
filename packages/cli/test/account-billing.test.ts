@@ -101,7 +101,7 @@ describe('credential precedence', () => {
 describe('commands that need a browser sign-in', () => {
   it('stop before calling the API when the credential is a key', async () => {
     const { fetch, calls } = fakeFetch([])
-    for (const args of [['apikey', 'list'], ['account', 'redeem', 'ZETTA-7KQ2-M9XD'], ['account', 'connections'], ['billing', 'portal'], ['billing', 'checkout', 'price_x']]) {
+    for (const args of [['apikey', 'list'], ['account', 'redeem', 'ZETTA-7KQ2-M9XD'], ['account', 'trial-request'], ['account', 'connections'], ['billing', 'portal'], ['billing', 'checkout', 'price_x']]) {
       const run = await zetta(args, { fetch, env: withKey })
       expect(run.code, args.join(' ')).toBe(3)
       expect(run.errorJson().error).toMatchObject({ code: 'API_KEY_NOT_ALLOWED', details: { envVar: 'ZETTA_API_KEY' } })
@@ -197,10 +197,12 @@ describe('account', () => {
     expect(text.stdout).not.toContain('onboarding')
   })
 
-  it('tells an account without a plan how to get one', async () => {
+  it('tells a free account what it can do, and how to get a plan', async () => {
     const { fetch } = fakeFetch([[`GET ${API}/auth/me`, me({ paymentPlan: 'free', trialAvailable: true, trial: null }, 0)]])
     const text = await zetta(['account', 'show'], { fetch, env: session, tty: true })
-    expect(text.stdout).toContain('No plan yet')
+    expect(text.stdout).toContain('Free account')
+    expect(text.stdout).toContain('zetta generate --engine n2')
+    expect(text.stdout).toContain('10 free pictures')
     expect(text.stdout).toContain('zetta account redeem <code>')
     expect(text.stdout).not.toContain('bonus')
     const credits = await zetta(['account', 'credits'], { fetch, env: session })
@@ -214,6 +216,28 @@ describe('account', () => {
     expect(calls[0]!.body).toEqual({ code: 'zetta-7kq2-m9xd' })
     const { fetch: refused } = fakeFetch([[`POST ${API}/trials/redeem`, { status: 409, json: { statusCode: 409, message: 'You’ve already had your free trial.', error: 'Conflict' } }]])
     expect((await zetta(['account', 'redeem', 'ZETTA-7KQ2-M9XD'], { fetch: refused, env: session })).code).toBe(7)
+  })
+
+  it('asks for a trial code, and shows where the request stands', async () => {
+    const request = { id: 3, status: 'processing', company: 'Acme Games', createdAt: '2026-12-21T10:00:00Z', code: null }
+    const { fetch, calls } = fakeFetch([[`POST ${API}/trials/requests`, { json: request }]])
+    const run = await zetta(
+      ['account', 'trial-request', '--company', 'Acme Games', '--website', 'acme.example', '--country', 'nl', '--company-size', '2-10', '--plan', 'Props and characters for our next game'],
+      { fetch, env: session },
+    )
+    expect(run.code).toBe(0)
+    expect(calls[0]!.body).toEqual({ company: 'Acme Games', website: 'https://acme.example', country: 'NL', companySize: '2-10', plan: 'Props and characters for our next game' })
+    expect(run.json()).toMatchObject({ sent: true, request: { status: 'processing' } })
+
+    const partial = await zetta(['account', 'trial-request', '--company', 'Acme Games'], { fetch, env: session })
+    expect(partial.code).toBe(2)
+    expect(partial.errorJson().error.message).toContain('--company-size')
+
+    const accepted = fakeFetch([[`GET ${API}/trials/requests/mine`, { json: { request: { ...request, status: 'accepted', code: 'ZETTA-7KQ2-M9XD' } } }]])
+    const status = await zetta(['account', 'trial-request', '--output', 'text'], { fetch: accepted.fetch, env: session })
+    expect(status.stdout).toContain('zetta account redeem ZETTA-7KQ2-M9XD')
+    const none = fakeFetch([[`GET ${API}/trials/requests/mine`, { json: { request: null } }]])
+    expect((await zetta(['account', 'trial-request'], { fetch: none.fetch, env: session })).json()).toEqual({ sent: false, request: null })
   })
 
   it('lists connected plugins and CLIs', async () => {

@@ -11,7 +11,9 @@
  */
 import {
   DEFAULT_GEN_MODEL,
+  MAX_NEGATIVE_PROMPT_LENGTH,
   OPERATIONS,
+  QUAD_NO_8K_MESSAGE,
   VIEW_TYPES,
   buildMetadata,
   checkEnum,
@@ -33,10 +35,25 @@ import {
 
 export type { CreateGenerationRequest } from './common'
 
-export const GENERATE_ENGINE_IDS = ['n25', 'np1', 'np15'] as const
+/** The generation engines, newest and recommended first. */
+export const GENERATE_ENGINE_IDS = ['n3', 'n25', 'n2', 'np1', 'np15'] as const
 export type GenerateEngineId = (typeof GENERATE_ENGINE_IDS)[number]
 
-/** The Studio's Low-Poly / High-Res / Ultra rungs (Zetta N2.5 only). */
+/**
+ * The engine a generation runs on when none is named: Zetta N3, THE engine for paid accounts since
+ * 2026-12-08. A free account's is `FREE_GENERATE_ENGINE` (see `defaultEngineFor`). The server's own
+ * default for a request that names no model is still N2.5 (`DEFAULT_GEN_MODEL`), so the builder always
+ * names the engine.
+ */
+export const DEFAULT_GENERATE_ENGINE: GenerateEngineId = 'n3'
+
+/**
+ * The one engine a free account generates on (2026-11-29), paid from its free credits: plain
+ * generations only, from text, a picture or views, at High or Ultra, textured or bare.
+ */
+export const FREE_GENERATE_ENGINE: GenerateEngineId = 'n2'
+
+/** The Studio's Low-Poly / High-Res / Ultra rungs. Low-poly is Zetta N2.5's alone; N3 has High and Ultra. */
 export const QUALITIES = ['lowpoly', 'high', 'ultra'] as const
 export type Quality = (typeof QUALITIES)[number]
 export const OUTPUTS = ['textured', 'geometry'] as const
@@ -54,7 +71,7 @@ export type TextureAlignment = (typeof TEXTURE_ALIGNMENTS)[number]
 /** A multi-view slot. Every engine takes front, back, left and right. */
 export type ViewSlot = ViewType
 
-/** Which Studio tab offers an engine: Generate 3D (N2.5) or Generate Smart 3D (the Np line). */
+/** Which Studio tab offers an engine: Generate 3D (N3, N2.5) or Generate Smart 3D (the Np line). */
 export type StudioTab = 'generate' | 'smart'
 
 /** What each generation engine can be asked for. Mirrors the server's capability table. */
@@ -82,14 +99,85 @@ interface Capabilities {
   parts: boolean
   /** Quads at any quality. */
   quadAnyBase: boolean
+  /** A prompt goes to the engine itself: no picture is drawn first. */
+  barePrompt: boolean
+  /** Enlarges a small input picture before building from it. */
+  upscale: boolean
+  /** Takes a negative prompt, with a prompt alone. */
+  negativePrompt: boolean
+  /**
+   * The free tuning options (auto size, texture alignment, delight, autofix, compression, UVs, fast
+   * texture, seeds). The server refuses each by name on an engine without them.
+   */
+  tuning: boolean
+  /**
+   * The count each rung opens on, where that is below the rung's ceiling. Absent, a rung opens at
+   * its ceiling. The ceiling still bounds what can be asked for.
+   */
+  defaultFaceCounts?: Partial<Record<Quality, number>>
 }
 
 const FOUR_VIEWS: readonly ViewSlot[] = ['front', 'back', 'left', 'right']
 
 const CAPS: Record<GenerateEngineId, Capabilities> = {
+  n3: {
+    label: 'Zetta N3',
+    description: 'Our newest engine: sharper detail, 8K textures.',
+    tab: 'generate',
+    paidOnly: true,
+    viewSlots: FOUR_VIEWS,
+    minViews: 2,
+    frontViewRequired: true,
+    qualityRungs: true,
+    // No low-poly level and no quads: use the Smart engines (or N2.5) for those.
+    lowPoly: false,
+    geometryOnly: true,
+    bareLowPoly: false,
+    pbr: true,
+    customFaceCount: true,
+    detailLevel: true,
+    hdTexture: true,
+    extremeTexture: true,
+    parts: true,
+    quadAnyBase: false,
+    barePrompt: true,
+    upscale: true,
+    negativePrompt: true,
+    tuning: true,
+    // As the Studio opens them: N2.5's own ceilings, well inside N3's (a 5,000,000-face model is huge).
+    defaultFaceCounts: { high: 1_000_000, ultra: 2_000_000 },
+  },
+  n2: {
+    label: 'Zetta N2',
+    description: 'Text, image and multi-view to 3D. The engine free accounts generate on.',
+    tab: 'generate',
+    // Free accounts may run it from their free credits; paid plans may choose it too.
+    paidOnly: false,
+    viewSlots: FOUR_VIEWS,
+    minViews: 2,
+    frontViewRequired: true,
+    qualityRungs: true,
+    lowPoly: false,
+    geometryOnly: true,
+    bareLowPoly: false,
+    pbr: true,
+    customFaceCount: true,
+    detailLevel: true,
+    // As the Studio offers it: no HD band and no 8K tier.
+    hdTexture: false,
+    extremeTexture: false,
+    parts: false,
+    quadAnyBase: false,
+    barePrompt: true,
+    upscale: false,
+    negativePrompt: false,
+    tuning: false,
+    // The Studio's own: High opens at 1,000,000 (its ceiling there), Ultra at 2,000,000.
+    defaultFaceCounts: { high: 1_000_000, ultra: 2_000_000 },
+  },
   n25: {
     label: 'Zetta N2.5',
-    description: 'Highest quality of mesh and texture.',
+    description: 'The previous engine, with low-poly and quads.',
     tab: 'generate',
     paidOnly: true,
     viewSlots: FOUR_VIEWS,
@@ -106,6 +194,10 @@ const CAPS: Record<GenerateEngineId, Capabilities> = {
     extremeTexture: false,
     parts: true,
     quadAnyBase: true,
+    barePrompt: false,
+    upscale: false,
+    negativePrompt: false,
+    tuning: true,
   },
   np1: {
     label: 'Zetta Np1',
@@ -126,6 +218,10 @@ const CAPS: Record<GenerateEngineId, Capabilities> = {
     extremeTexture: true,
     parts: false,
     quadAnyBase: false,
+    barePrompt: false,
+    upscale: false,
+    negativePrompt: false,
+    tuning: true,
   },
   np15: {
     label: 'Zetta Np1.5',
@@ -146,6 +242,10 @@ const CAPS: Record<GenerateEngineId, Capabilities> = {
     extremeTexture: true,
     parts: false,
     quadAnyBase: true,
+    barePrompt: false,
+    upscale: false,
+    negativePrompt: false,
+    tuning: true,
   },
 }
 
@@ -165,11 +265,21 @@ export interface EngineInfo {
   description: string
   /** The Studio tab that offers it: Generate 3D or Generate Smart 3D. */
   tab: StudioTab
-  /** Needs a paid plan (see `checkEntitlements`). Every generation does now. */
+  /** Needs a paid plan (see `checkEntitlements`). Every engine but Zetta N2, the free accounts' one. */
   paidOnly: boolean
+  /** The engine a paid plan's generation runs on when none is named. */
+  default: boolean
+  /** The engine a free account's generation runs on when none is named. */
+  freeDefault: boolean
   inputs: {
-    /** A text prompt: it always becomes a picture first (`needsImageForPrompt`). */
+    /** A text prompt. It becomes a picture first unless `barePrompt` (`needsImageForPrompt`). */
     prompt: boolean
+    /** The prompt goes to the engine itself, no picture drawn first. */
+    barePrompt: boolean
+    /** A negative prompt (what to leave out), with a prompt alone. */
+    negativePrompt: boolean
+    /** Can enlarge a small input picture before building (`upscale`). */
+    upscale: boolean
     image: boolean
     multiView: boolean
     viewSlots: readonly ViewSlot[]
@@ -185,7 +295,7 @@ export interface EngineInfo {
   textureQualities: readonly TextureQuality[]
   polygonTypes: readonly PolygonType[]
   parts: boolean
-  /** Takes the free tuning options (auto size, alignment, delight, autofix, compression, UVs, seeds). */
+  /** Takes the free tuning options (auto size, alignment, delight, autofix, compression, UVs, fast texture, seeds). */
   tuning: boolean
   customFaceCount: boolean
   faceCounts: readonly FaceCountBand[]
@@ -215,7 +325,7 @@ function rungModifiers(caps: Capabilities, quality: Quality): string[] {
   return quality === 'ultra' && caps.detailLevel ? [OPERATIONS.DETAILED_GEOMETRY] : []
 }
 
-/** The legal polygon count for an engine, rung and topology. */
+/** The legal polygon count for an engine, rung and topology. N3 has no low-poly rung: its ranges are High's and Ultra's. */
 export function faceCountRange(
   engine: GenerateEngineId,
   quality: Quality = 'high',
@@ -239,7 +349,9 @@ export function defaultFaceCount(
   quality: Quality = 'high',
   polygonType: PolygonType = 'triangle',
 ): number {
-  return faceCountRange(engine, quality, polygonType).max
+  const preset = CAPS[engine].defaultFaceCounts?.[quality]
+  const range = faceCountRange(engine, quality, polygonType)
+  return preset !== undefined && preset >= range.min && preset <= range.max ? preset : range.max
 }
 
 function polygonTypesOf(caps: Capabilities): PolygonType[] {
@@ -248,7 +360,7 @@ function polygonTypesOf(caps: Capabilities): PolygonType[] {
 
 function bandsFor(engine: GenerateEngineId): FaceCountBand[] {
   const caps = CAPS[engine]
-  const qualities: Array<Quality | null> = caps.qualityRungs ? [...QUALITIES] : [null]
+  const qualities: Array<Quality | null> = caps.qualityRungs ? QUALITIES.filter((q) => q !== 'lowpoly' || caps.lowPoly) : [null]
   const bands: FaceCountBand[] = []
   for (const quality of qualities) {
     for (const polygonType of polygonTypesOf(caps)) {
@@ -268,8 +380,13 @@ function engineInfo(id: GenerateEngineId): EngineInfo {
     description: caps.description,
     tab: caps.tab,
     paidOnly: caps.paidOnly,
+    default: id === DEFAULT_GENERATE_ENGINE,
+    freeDefault: id === FREE_GENERATE_ENGINE,
     inputs: {
       prompt: true,
+      barePrompt: caps.barePrompt,
+      negativePrompt: caps.negativePrompt,
+      upscale: caps.upscale,
       image: true,
       multiView: caps.viewSlots.length > 0,
       viewSlots: caps.viewSlots,
@@ -285,7 +402,7 @@ function engineInfo(id: GenerateEngineId): EngineInfo {
     ),
     polygonTypes: polygonTypesOf(caps),
     parts: caps.parts,
-    tuning: true,
+    tuning: caps.tuning,
     customFaceCount: caps.customFaceCount,
     faceCounts: bandsFor(id),
     defaults: {
@@ -294,16 +411,18 @@ function engineInfo(id: GenerateEngineId): EngineInfo {
       pbr: true,
       textureQuality: 'standard',
       polygonType: 'triangle',
-      // The Studio fits the texture to the mesh by default, on both tabs.
-      textureAlignment: 'geometry',
+      // The Studio fits the texture to the mesh by default, on both tabs (on N2 there is no choice).
+      textureAlignment: caps.tuning ? 'geometry' : 'original_image',
       exportUv: true,
     },
   }
 }
 
-/** The generation engines, in the order the Studio offers them. */
+/** The generation engines, newest and recommended first. */
 export const ENGINES: Readonly<Record<GenerateEngineId, EngineInfo>> = {
+  n3: engineInfo('n3'),
   n25: engineInfo('n25'),
+  n2: engineInfo('n2'),
   np1: engineInfo('np1'),
   np15: engineInfo('np15'),
 }
@@ -313,26 +432,39 @@ export function isGenerateEngine(value: unknown): value is GenerateEngineId {
 }
 
 /**
- * True for every engine: no engine takes a bare text prompt, so the Studio makes a picture first
- * (`imageForPromptRequest` in `prompts.ts`) and sends it as `imageUrl` with `imageFromPrompt: true`.
- * (A bare prompt is still accepted: the server then draws the picture itself, unseen.)
+ * The engine a generation runs on when none is named, for this account: Zetta N3 on a paid plan, Zetta
+ * N2 on a free one. Unknown entitlements (they could not be read) count as paid: the server decides.
  */
-export function needsImageForPrompt(_engine: string): boolean {
-  return true
+export function defaultEngineFor(ent: ThreeDEntitlements | undefined): GenerateEngineId {
+  return ent && !hasPaidPlan(ent) ? FREE_GENERATE_ENGINE : DEFAULT_GENERATE_ENGINE
+}
+
+/**
+ * Whether a text prompt is made into a picture before it reaches the engine. True on every engine but
+ * Zetta N3 and N2, which build from the words themselves. On the others the Studio makes a picture first
+ * (`imageForPromptRequest` in `prompts.ts`) and sends it as `imageUrl` with `imageFromPrompt: true`.
+ * (A bare prompt is still accepted there: the server then draws the picture itself, unseen.)
+ */
+export function needsImageForPrompt(engine: string): boolean {
+  return !(isGenerateEngine(engine) && CAPS[engine].barePrompt)
 }
 
 /** CLI-friendly options for one generation. Anything left out takes the Studio's default. */
 export interface GenerateInput extends RequestMetadata {
-  /** Defaults to `n25`. */
+  /** Defaults to `n3` (`DEFAULT_GENERATE_ENGINE`); a free account's caller passes `n2` (`defaultEngineFor`). */
   engine?: GenerateEngineId
   /** Text to 3D: sent beside the picture made from it (`imageFromPrompt`), or alone. */
   prompt?: string
+  /** What the model should leave out, up to 255 characters. Zetta N3, with a prompt alone. */
+  negativePrompt?: string
+  /** Enlarge a small input picture before building from it. Zetta N3, with a picture or views. */
+  upscale?: boolean
   imageUrl?: string
   /** The image was made from `prompt` by our own image model: both are sent, the row is text-to-3D. */
   imageFromPrompt?: boolean
   /** Multi-view: slot → image URL. Excludes `prompt` and `imageUrl`; put the main picture in `front`. */
   views?: Partial<Record<ViewSlot, string>>
-  /** lowpoly | high | ultra (N2.5). Defaults to high. The Np line takes high only. */
+  /** high | ultra (N3, N2.5), lowpoly (N2.5 only). Defaults to high. The Np line takes high only. */
   quality?: Quality
   /** textured | geometry. Defaults to textured (geometry when `parts` is on). */
   output?: Output
@@ -344,7 +476,7 @@ export interface GenerateInput extends RequestMetadata {
   polygonType?: PolygonType
   /** standard | detailed | extreme (`8k` is read as extreme). Defaults to standard. */
   textureQuality?: TextureQuality | '8k'
-  /** Split the mesh into editable parts (N2.5, untextured, triangles, not low-poly). */
+  /** Split the mesh into editable parts (N3 and N2.5; untextured, triangles, not low-poly). */
   parts?: boolean
   /** Fit the texture to the picture or to the mesh. Defaults to geometry, as the Studio does. */
   textureAlignment?: TextureAlignment
@@ -358,7 +490,7 @@ export interface GenerateInput extends RequestMetadata {
   compressGeometry?: boolean
   /** Unwrap UVs. On by default; only `false` is sent. */
   exportUv?: boolean
-  /** The faster setting of the standard texture tier. */
+  /** The faster setting of the standard texture tier, on a textured model. */
   textureFast?: boolean
   modelSeed?: number
   textureSeed?: number
@@ -382,14 +514,14 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
   const problems: Problem[] = []
   const warnings: string[] = []
 
-  const engine = input.engine ?? DEFAULT_GEN_MODEL
+  const engine = input.engine ?? DEFAULT_GENERATE_ENGINE
   if (!isGenerateEngine(engine)) {
     const id = String(engine)
     const retired = retiredModelMessage(id)
     if (retired) return { ok: false, problems: [problem('ENGINE_RETIRED', retired, 'engine')] }
     const message =
       id === 'r1'
-        ? 'Zetta R1 only rebuilds topology. Use it with refine retopo, and generate with n25, np1 or np15.'
+        ? 'Zetta R1 only rebuilds topology. Use it with refine retopo, and generate with n3, n25, n2, np1 or np15.'
         : id === 'zs2' || id === 'zs21'
           ? 'Zetta Splat 2 and 2.1 build splat worlds. Use the splat builder for them.'
           : `engine must be one of: ${GENERATE_ENGINE_IDS.join(', ')}.`
@@ -422,6 +554,14 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
         problem(
           'QUALITY_NOT_SUPPORTED',
           `${label} has no quality levels. Set faceCount (${formatCount(range.min)}–${formatCount(range.max)}) instead.`,
+          'quality',
+        ),
+      )
+    } else if (input.quality === 'lowpoly' && !caps.lowPoly) {
+      problems.push(
+        problem(
+          'LOWPOLY_NOT_SUPPORTED',
+          `${label} does not build low-poly meshes. Use the Smart engines Zetta Np1 or Np1.5 (clean topology to a polygon budget), or Zetta N2.5's low-poly level (paid plans).`,
           'quality',
         ),
       )
@@ -465,7 +605,7 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
       problems.push(
         problem(
           'PARTS_NOT_SUPPORTED',
-          `${label} cannot generate a mesh in parts. Use Zetta N2.5, or split the finished mesh with refine segment.`,
+          `${label} cannot generate a mesh in parts. Use Zetta N3 or N2.5, or split the finished mesh with refine segment.`,
           'parts',
         ),
       )
@@ -491,7 +631,11 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
   // ---------------------------------------------------------------------------- topology
   if (polygonType === 'quad' && !caps.quadAnyBase) {
     problems.push(
-      problem('QUADS_NOT_SUPPORTED', `${label} builds triangles only. Use Zetta Np1.5 or N2.5 for quads.`, 'polygonType'),
+      problem(
+        'QUADS_NOT_SUPPORTED',
+        `${label} builds triangles only. Use the Smart engine Zetta Np1.5, or Zetta N2.5, for quads.`,
+        'polygonType',
+      ),
     )
   }
 
@@ -516,10 +660,12 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
       problems.push(
         problem(
           'TEXTURE_QUALITY_NOT_SUPPORTED',
-          `${label} has no extreme (8K) texture option. Use Zetta Np1 or Np1.5, or textureQuality detailed.`,
+          `${label} has no extreme (8K) texture option. Use Zetta N3, Np1 or Np1.5${caps.hdTexture ? ', or textureQuality detailed' : ''}.`,
           'textureQuality',
         ),
       )
+    } else if (textureQuality === 'extreme' && polygonType === 'quad' && polygonTypesOf(caps).includes('quad')) {
+      problems.push(problem('QUAD_NO_8K', QUAD_NO_8K_MESSAGE, 'textureQuality'))
     }
   }
 
@@ -629,7 +775,7 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
     if (!hasImage && !hasPrompt) {
       problems.push(problem('NO_INPUT', 'Give a prompt, an imageUrl or views to generate from.', 'imageUrl'))
     }
-    if (hasPrompt && !hasImage) {
+    if (hasPrompt && !hasImage && !caps.barePrompt) {
       warnings.push(
         `${label} builds from a picture, so the server draws one from the prompt first, unseen. To see or choose it, make the picture yourself and send it as imageUrl with imageFromPrompt.`,
       )
@@ -650,6 +796,46 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
     }
   }
 
+  // ---------------------------------------------------------------------------- N3's extras
+  const negativePrompt = input.negativePrompt?.trim() ?? ''
+  if (negativePrompt !== '') {
+    if (!caps.negativePrompt) {
+      problems.push(
+        problem('NEGATIVE_PROMPT_NOT_SUPPORTED', `${label} does not take a negative prompt. That is a Zetta N3 option.`, 'negativePrompt'),
+      )
+    } else if (multiView || imageUrl !== '' || prompt === '') {
+      problems.push(
+        problem(
+          'NEGATIVE_PROMPT_NEEDS_PROMPT',
+          'A negative prompt only works with a prompt alone, not with a picture or views.',
+          'negativePrompt',
+        ),
+      )
+    } else if (negativePrompt.length > MAX_NEGATIVE_PROMPT_LENGTH) {
+      problems.push(
+        problem(
+          'NEGATIVE_PROMPT_TOO_LONG',
+          `The negative prompt must be ${formatCount(MAX_NEGATIVE_PROMPT_LENGTH)} characters or fewer.`,
+          'negativePrompt',
+        ),
+      )
+    } else {
+      request.negativePrompt = negativePrompt
+    }
+  }
+
+  if (input.upscale === true) {
+    if (!caps.upscale) {
+      problems.push(problem('UPSCALE_NOT_SUPPORTED', `${label} does not upscale the input picture. That is a Zetta N3 option.`, 'upscale'))
+    } else if (!multiView && imageUrl === '') {
+      problems.push(
+        problem('UPSCALE_NEEDS_PICTURE', 'upscale enlarges the input picture, so it needs an image or views, not a prompt alone.', 'upscale'),
+      )
+    } else {
+      request.upscale = true
+    }
+  }
+
   if (faceCount !== undefined) request.faceCount = faceCount
 
   // ---------------------------------------------------------------------------- engine fields
@@ -664,32 +850,67 @@ export function buildGenerateRequest(input: GenerateInput): BuildResult<CreateGe
   const metadata = buildMetadata(input, problems)
   if (metadata.availability) request.availability = metadata.availability
 
-  // The free tuning options: sent only when they change something. Every engine takes them.
-  if (input.autoSize === true) request.autoSize = true
-  if (input.textureAlignment !== undefined) {
-    if (checkEnum(problems, 'textureAlignment', input.textureAlignment, TEXTURE_ALIGNMENTS) && input.textureAlignment !== 'original_image') {
-      request.textureAlignment = input.textureAlignment
+  // The free tuning options: sent only when they change something, on the engines that take them.
+  if (!caps.tuning) {
+    // Zetta N2 has none: the server refuses each by name, so a choice is refused here, before any charge.
+    const asked = (
+      [
+        ['autoSize', input.autoSize === true],
+        ['textureAlignment', input.textureAlignment !== undefined && input.textureAlignment !== 'original_image'],
+        ['autofixImage', input.autofixImage === true],
+        ['compressGeometry', input.compressGeometry === true],
+        ['delight', input.delight === true],
+        ['exportUv', input.exportUv === false],
+        ['textureFast', input.textureFast === true],
+        ['modelSeed', input.modelSeed !== undefined],
+        ['textureSeed', input.textureSeed !== undefined],
+      ] as const
+    )
+      .filter(([, on]) => on)
+      .map(([name]) => name)
+    if (asked.length > 0) {
+      problems.push(
+        problem(
+          'TUNING_NOT_SUPPORTED',
+          `${label} does not take ${asked.join(', ')}. Leave ${asked.length > 1 ? 'them' : 'it'} out, or use Zetta N3, N2.5, Np1 or Np1.5.`,
+          asked[0],
+        ),
+      )
     }
   } else {
-    // The Studio's default (fit to mesh) differs from the engine's, so it is sent.
-    request.textureAlignment = 'geometry'
-  }
-  if (input.autofixImage === true) request.autofixImage = true
-  if (input.compressGeometry === true) request.compressGeometry = true
-  if (input.delight === true) request.delight = true
-  // Inverted: UVs are on unless turned off, so only `false` travels.
-  if (input.exportUv === false) request.exportUv = false
-  if (input.textureFast === true) {
-    request.textureFast = true
-    if (textureQuality !== 'standard') warnings.push('textureFast only speeds up the standard texture tier, so it is ignored here.')
-  }
-  for (const seed of ['modelSeed', 'textureSeed'] as const) {
-    const value = input[seed]
-    if (value === undefined) continue
-    if (!isWholeNumber(value)) {
-      problems.push(problem('SEED_NOT_WHOLE', `${seed} must be a whole number.`, seed))
+    if (input.autoSize === true) request.autoSize = true
+    if (input.textureAlignment !== undefined) {
+      if (checkEnum(problems, 'textureAlignment', input.textureAlignment, TEXTURE_ALIGNMENTS) && input.textureAlignment !== 'original_image') {
+        request.textureAlignment = input.textureAlignment
+      }
     } else {
-      request[seed] = value
+      // The Studio's default (fit to mesh) differs from the engine's, so it is sent.
+      request.textureAlignment = 'geometry'
+    }
+    if (input.autofixImage === true) request.autofixImage = true
+    if (input.compressGeometry === true) request.compressGeometry = true
+    if (input.delight === true) request.delight = true
+    // Inverted: UVs are on unless turned off, so only `false` travels.
+    if (input.exportUv === false) request.exportUv = false
+    // The faster standard texture: only on a textured model at standard quality, as the Studio sends it.
+    // There is no faster HD or 8K, and an untextured model has no texture to speed up.
+    if (input.textureFast === true) {
+      if (output !== 'textured') {
+        warnings.push('textureFast speeds up texturing, and this model is untextured, so it is ignored here.')
+      } else if (textureQuality !== 'standard') {
+        warnings.push('textureFast only speeds up the standard texture tier, so it is ignored here.')
+      } else {
+        request.textureFast = true
+      }
+    }
+    for (const seed of ['modelSeed', 'textureSeed'] as const) {
+      const value = input[seed]
+      if (value === undefined) continue
+      if (!isWholeNumber(value)) {
+        problems.push(problem('SEED_NOT_WHOLE', `${seed} must be a whole number.`, seed))
+      } else {
+        request[seed] = value
+      }
     }
   }
 
@@ -720,6 +941,7 @@ export interface ThreeDEntitlements {
   allowsCustomFaceCount: boolean
   /** Read as a flag: at or above 1,000,000 the plan has Ultra. */
   maxFaceCount: number
+  /** Covers Zetta N3 too. */
   allowsZettaN25: boolean
   /** Covers Np1 and Np1.5. */
   allowsZettaNp1: boolean
@@ -739,20 +961,37 @@ export const ULTRA_FACE_COUNT = 1_000_000
 /** What the server says to an account with no plan (403 `PLAN_REQUIRED`). */
 export const PLAN_REQUIRED_MESSAGE = 'Choose a plan to start generating.'
 
-/** Whether the plan may generate at all: every 3D and image job needs a paid plan. */
+/**
+ * Whether the account has a paid plan (`allowsPrivateGenerations` is false exactly on a free one). A
+ * free account still makes plain Zetta N2 generations from its free credits, and 10 free pictures.
+ */
 export function hasPaidPlan(ent: ThreeDEntitlements): boolean {
   return ent.allowsPrivateGenerations
 }
 
+/** The most views Zetta N2 takes on any plan, free accounts included. */
+const N2_MAX_VIEWS = 4
+
 /**
- * Every plan rule a request breaks, as the server checks them before any credits move. An account
- * with no paid plan gets one answer, `PLAN_REQUIRED` (403), whatever it asked for; a paid plan that
- * lacks a feature gets the list the server answers 403 `PLAN_CAPABILITY_REQUIRED` with. Empty when
- * the plan allows the request.
+ * Every plan rule a request breaks, as the server checks them before any credits move. A free
+ * account may run plain Zetta N2 generations only; anything else gets one answer, `PLAN_REQUIRED`
+ * (403). A plan that lacks a feature gets the list the server answers 403 `PLAN_CAPABILITY_REQUIRED`
+ * with. Empty when the plan allows the request.
  */
 export function checkEntitlements(request: CreateGenerationRequest, ent: ThreeDEntitlements): Problem[] {
-  // No plan, no job: the server refuses before it looks at anything else.
-  if (!hasPaidPlan(ent)) return [problem('PLAN_REQUIRED', PLAN_REQUIRED_MESSAGE, 'plan')]
+  const named = (request.model ?? '').trim().toLowerCase()
+  const onN2 = named === FREE_GENERATE_ENGINE && Boolean(request.spec.generation)
+  const plainGeneration = Boolean(request.spec.generation) && (request.spec.postProcess ?? []).length === 0
+
+  // No plan: a plain N2 generation, or nothing. The server refuses before it looks at anything else.
+  if (!hasPaidPlan(ent) && !(onN2 && plainGeneration)) {
+    const engine = isGenerateEngine(named) ? ENGINES[named].label : null
+    const message =
+      plainGeneration && request.spec.generation?.base !== OPERATIONS.GAUSSIAN_SPLAT
+        ? `${engine ? `${engine} needs a paid plan` : 'This needs a paid plan'}. Free accounts generate with Zetta N2 (engine n2) from their free credits; choose a plan for every engine.`
+        : PLAN_REQUIRED_MESSAGE
+    return [problem('PLAN_REQUIRED', message, 'plan')]
+  }
 
   const problems: Problem[] = []
   const base = request.spec.generation?.base
@@ -764,7 +1003,10 @@ export function checkEntitlements(request: CreateGenerationRequest, ent: ThreeDE
       ? 'r1'
       : (request.model ?? DEFAULT_GEN_MODEL).trim().toLowerCase()
 
-  // The model first: the broadest refusal.
+  // The model first: the broadest refusal. Zetta N3 rides N2.5's flag, as on the server.
+  if (model === 'n3' && !ent.allowsZettaN25) {
+    problems.push(problem('MODEL_NOT_AVAILABLE', `Zetta N3 is available on paid plans. ${PLAN_REQUIRED_MESSAGE}`, 'engine'))
+  }
   if (model === 'n25' && !ent.allowsZettaN25) {
     problems.push(problem('MODEL_NOT_AVAILABLE', `Zetta N2.5 is available on paid plans. ${PLAN_REQUIRED_MESSAGE}`, 'engine'))
   }
@@ -786,7 +1028,7 @@ export function checkEntitlements(request: CreateGenerationRequest, ent: ThreeDE
     problems.push(
       problem(
         'TOOLS_NOT_AVAILABLE',
-        'Retopology, segmentation, texturing, rigging and format conversion are available on paid plans. Your plan generates models from text and images.',
+        'Retopology, segmentation, texturing, rigging, animation and format conversion are available on paid plans. Your plan generates models from text and images.',
         'tool',
       ),
     )
@@ -799,30 +1041,32 @@ export function checkEntitlements(request: CreateGenerationRequest, ent: ThreeDE
     )
   }
 
+  // Zetta N2 takes the whole set of views on every plan, free accounts included.
+  const maxViews = onN2 ? Math.max(ent.maxMultiViewImages, N2_MAX_VIEWS) : ent.maxMultiViewImages
   const views = request.multiViewImages?.length ?? 0
   if (views > 0) {
-    if (ent.maxMultiViewImages <= 0) {
+    if (maxViews <= 0) {
       problems.push(
         problem('MULTI_VIEW_NOT_AVAILABLE', 'Multi-view input is available on paid plans. Your plan generates from a single reference image.', 'views'),
       )
-    } else if (views > ent.maxMultiViewImages) {
+    } else if (views > maxViews) {
       problems.push(
         problem(
           'MULTI_VIEW_TOO_MANY_IMAGES',
-          `Your plan takes up to ${ent.maxMultiViewImages} multi-view images and this request has ${views}. Four views — front, back, left and right — is the most a generation takes.`,
+          `Your plan takes up to ${maxViews} multi-view images and this request has ${views}. Four views — front, back, left and right — is the most a generation takes.`,
           'views',
         ),
       )
     }
   }
   // The modifier is what is billed, so it counts even with no images.
-  if (modifiers.includes(OPERATIONS.MULTI_VIEW) && views === 0 && ent.maxMultiViewImages <= 0) {
+  if (modifiers.includes(OPERATIONS.MULTI_VIEW) && views === 0 && maxViews <= 0) {
     problems.push(
       problem('MULTI_VIEW_NOT_AVAILABLE', 'Multi-view input is available on paid plans. Your plan generates from a single reference image.', 'views'),
     )
   }
 
-  if (base === OPERATIONS.LOWPOLY && !ent.allowsLowPoly) {
+  if (base === OPERATIONS.LOWPOLY && !ent.allowsLowPoly && !onN2) {
     problems.push(
       problem('LOWPOLY_NOT_AVAILABLE', 'Low-poly generation is available on paid plans. Your plan generates at standard density.', 'quality'),
     )
@@ -839,7 +1083,8 @@ export function checkEntitlements(request: CreateGenerationRequest, ent: ThreeDE
     )
   }
 
-  if (modifiers.includes(OPERATIONS.CUSTOM_FACE_COUNT) && !ent.allowsCustomFaceCount) {
+  // On Zetta N2 the polygon count and Ultra are open on every plan (2026-12-02), as on the server.
+  if (modifiers.includes(OPERATIONS.CUSTOM_FACE_COUNT) && !ent.allowsCustomFaceCount && !onN2) {
     problems.push(
       problem(
         'CUSTOM_FACE_COUNT_NOT_AVAILABLE',
@@ -853,7 +1098,7 @@ export function checkEntitlements(request: CreateGenerationRequest, ent: ThreeDE
   const asksForUltra =
     modifiers.includes(OPERATIONS.DETAILED_GEOMETRY) ||
     (typeof request.faceCount === 'number' && request.faceCount >= ULTRA_FACE_COUNT)
-  if (asksForUltra && ent.maxFaceCount < ULTRA_FACE_COUNT) {
+  if (asksForUltra && ent.maxFaceCount < ULTRA_FACE_COUNT && !onN2) {
     problems.push(
       problem('ULTRA_DETAIL_NOT_AVAILABLE', 'Ultra detail is available on paid plans. Your plan can generate at every other quality level.', 'quality'),
     )

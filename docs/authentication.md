@@ -137,15 +137,27 @@ The config folder is `~/.config/zetta3d` (Windows: `%APPDATA%\zetta3d`), or `ZET
 
 ## Your plan and billing
 
-There is no free tier. Every command that spends needs a plan: 3D models, finishing tools, pictures, AI tags and rig checks, pipeline runs and drafts. Without one, they fail with `PLAN_REQUIRED` (exit code 4) and nothing is spent. A plan comes from a checkout, or from a trial code:
+A free account can do two things, as on the website:
+- **Zetta N2 models** from its free credits: plain generations from text, a picture or views, at high or ultra, textured or not. `zetta generate` uses `--engine n2` on a free account. See [Free accounts](generating.md#free-accounts).
+- **10 free pictures** in all (generate, edit and compose), on `flash` at 1K. See [Images](images.md).
+
+Everything else that spends needs a plan: the other engines, finishing tools, splats, more pictures, 2K, 4K and 8K pictures, AI texture maps, AI tags and rig checks, pipeline runs and drafts, and making API keys. Without one, they fail with `PLAN_REQUIRED` (exit code 4) and nothing is spent. A plan comes from a checkout, or from a trial code:
 
 ```bash
 zetta billing plans                       # 3D plans, credit packs and Agent plans
 zetta billing checkout creator            # a link to pay for a plan (--yearly to pay yearly)
-zetta account redeem ZETTA-7KQ2-M9XD      # a trial code: 10 days of the Basic plan
+zetta account redeem ZETTA-7KQ2-M9XD      # a trial code: 7 days of the Basic plan
 ```
 
 A trial code works once per account, on an account without a plan. It takes any form: `ZETTA-7KQ2-M9XD`, lower case, without dashes, or the whole link with `?trial=`.
+
+No code? Ask for one, as on the website's Profile › Free trial. The team reviews the request and emails the code once it is accepted; run the command with no options to see where it stands (and the code, once accepted). It needs a browser sign-in.
+
+```bash
+zetta account trial-request --company "Acme Games" --website https://acme.example \
+  --country NL --company-size 2-10 --plan "Props and characters for our next game"
+zetta account trial-request               # where your request stands
+```
 
 ### Your account
 
@@ -159,7 +171,7 @@ zetta account connections                 # plugins and CLIs connected to the ac
 
 Some details:
 - **`account show`** has `trial` (the plan and end date while a trial runs), `trialAvailable` (a trial code can still be redeemed) and `agentPlan` (an Agent plan is in force).
-- **`account credits`** has `canSpend`, which is `false` without a plan.
+- **`account credits`** has `canSpend`, which is `false` on a free account (its 3D credits pay for Zetta N2 models only).
 - **`account usage`** lists entries newest first. Each says where it was spent (`origin`: web, unity, blender, unreal, pipeline, cli or api) and, for AI turns, the tier. `--meter credits|ai-tokens` shows one balance.
 - **`--breakdown`** sums this billing period (the last 30 days without a subscription) by feature, and AI tokens also by tier. It takes only `--meter` (default `credits`).
 - **`account connections`** lists each plugin and CLI with its version, its host app's version, and when it was first and last seen.

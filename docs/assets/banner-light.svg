@@ -37,7 +37,7 @@
     <text xml:space="preserve" x="766" y="138" font-family="'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#15130F"><tspan fill="#1677FF">$</tspan> zetta generate --image chair.png --engine n2.5</text>
     <text xml:space="preserve" x="766" y="176" font-family="'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#55514A">  status:  success · credits: 50</text>
     <text xml:space="preserve" x="766" y="214" font-family="'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#55514A">  saved:   ./models/1234-model.glb</text>
-    <text xml:space="preserve" x="766" y="252" font-family="'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#15130F"><tspan fill="#1677FF">$</tspan> zetta refine rig 1234 --rig-format fbx --yes</text>
+    <text xml:space="preserve" x="766" y="252" font-family="'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#15130F"><tspan fill="#1677FF">$</tspan> zetta refine rig 1234 --rig-type biped --yes</text>
     <text xml:space="preserve" x="766" y="290" font-family="'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="14.5" fill="#15130F"><tspan fill="#1677FF">$</tspan> zetta mcp --budget 500</text>
   </g>
 </svg>

@@ -97,7 +97,7 @@ Kind: reads only · MCP tool `account_show`
 
 Your credit balances, per pool.
 
-3D credits pay for generations and finishing tools (1 credit = €0.01). AI tokens pay for the agents and AI helpers such as auto-tagging. Spending needs a plan (or a running trial); without one, balances cannot be used.
+3D credits pay for generations and finishing tools (1 credit = €0.01). AI tokens pay for the agents and AI helpers such as auto-tagging. `canSpend` is true on a plan (or a running trial); a free account (`canSpend` false) spends its free 3D credits on Zetta N2 models only.
 
 ```
 zetta account credits [flags]
@@ -135,9 +135,9 @@ zetta account usage --breakdown --meter ai-tokens
 
 ### `zetta account redeem`
 
-Redeem a trial code: 10 days of the Basic plan, free.
+Redeem a trial code: 7 days of the Basic plan, free.
 
-For accounts without a plan that have not had a trial. Any shape works: ZETTA-7KQ2-M9XD, lower case, without dashes, or the whole link with ?trial=. Needs a browser sign-in.
+For accounts without a plan that have not had a trial. Any shape works: ZETTA-7KQ2-M9XD, lower case, without dashes, or the whole link with ?trial=. No code? Ask for one with `zetta account trial-request`. Needs a browser sign-in.
 
 ```
 zetta account redeem <code> [flags]
@@ -153,6 +153,35 @@ Examples:
 
 ```bash
 zetta account redeem ZETTA-7KQ2-M9XD
+```
+
+### `zetta account trial-request`
+
+Ask for a trial code (7 days of Basic, free), or see where your request stands.
+
+With no options it shows your latest request: being reviewed, accepted (with its code while it can be used) or not accepted.
+To ask, give all five: --company, --website, --country (two letters, e.g. NL), --company-size and --plan (what you will test, 10–1,000 characters). The team reviews it, and an accepted code is emailed to you.
+For free accounts that have not had a trial. Needs a browser sign-in.
+
+```
+zetta account trial-request [flags]
+```
+
+Kind: changes something (free) · MCP tool `account_trial_request`
+
+| Argument / flag | Type | Description |
+|---|---|---|
+| `--company` | string | Your company. |
+| `--website` | string | Its website (http or https). |
+| `--country` | string | Your country as two letters (ISO 3166-1), e.g. NL, DE, US. |
+| `--company-size` | `1` \| `2-10` \| `11-50` \| `51-200` \| `201-1000` \| `1000+` | How many people: 1, 2-10, 11-50, 51-200, 201-1000, 1000+. |
+| `--plan` | string | What you plan to test with Zetta 3D. |
+
+Examples:
+
+```bash
+zetta account trial-request
+zetta account trial-request --company "Acme Games" --website https://acme.example --country NL --company-size 2-10 --plan "Props and characters for our next game, rigged for Unity"
 ```
 
 ### `zetta account connections`
@@ -335,7 +364,7 @@ Plans, Agent plans, subscription, checkout and billing portal links.
 
 3D plans, credit packs and Agent plans, with what each includes.
 
-There is no free tier: generating needs a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.
+Free accounts get free credits for Zetta N2 models and 10 free pictures; every other engine, the finishing tools, pipelines and more pictures need a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.
 
 ```
 zetta billing plans [flags]
@@ -448,7 +477,7 @@ Kind: reads only · MCP tool `catalog_pricing`
 
 ### `zetta catalog entitlements`
 
-What your plan allows: generating at all, engines, multi-view, low-poly, quads, private models, concurrency.
+What your plan allows: engines, finishing tools, multi-view, low-poly, quads, private models, concurrency, and free pictures left.
 
 ```
 zetta catalog entitlements [flags]
@@ -544,7 +573,7 @@ zetta splat export 1234 --as collider --yes --out ./unity/Assets
 
 ## refine
 
-Finishing tools: retopology, segmentation, UVs, texturing, rigging, conversion.
+Finishing tools: retopology, segmentation, UVs, texturing, rigging, animation, conversion.
 
 ### `zetta refine retopo`
 
@@ -678,7 +707,7 @@ Kind: **spends credits** · MCP tool `refine_texture`
 | `--reference` | string | Reference picture: a file, URL or image:<id>. |
 | `--view` | string (repeatable) | Reference views as side=picture instead of --reference: front (required), back, left, right. |
 | `--prompt` | string | Describe the look, e.g. "weathered bronze with green patina". |
-| `--tier` | `standard` \| `hd` \| `8k` | Texture resolution: standard (2K), hd (4K) or 8k. Each has its own price. |
+| `--tier` | `standard` \| `hd` \| `8k` | Texture resolution: standard (2K), hd (4K) or 8k. Each has its own price. Never 8k on a quad mesh (hd is its ceiling). |
 | `--alignment` | `image` \| `geometry` | Follow the picture (default) or the mesh. |
 | `--pbr` | boolean | PBR materials (default on; free on a retexture). |
 | `--bake` | boolean | Bake material effects into the base texture (default on). |
@@ -702,6 +731,7 @@ Add a skeleton so the model can be animated.
 
 Not sure which --rig-type? Run `zetta asset rig-check <id>` first; others is for a creature none of the named bodies describe.
 A humanoid (biped) can be written in another skeleton naming with --rig-spec: mixamo, unity (Humanoid), unreal (UE5 Mannequin), vrm (VRM 1.0) or actorcore.
+The rigged model comes back as GLB. Animate it next with `zetta refine animate`.
 
 ```
 zetta refine rig <source> [flags]
@@ -726,13 +756,53 @@ Kind: **spends credits** · MCP tool `refine_rig`
 | `--download` | boolean | Wait, then download the results into the current folder (default: the download.auto setting, which is on in a terminal). --no-download returns at once. |
 | `--rig-type` | `biped` \| `quadruped` \| `hexapod` \| `octopod` \| `avian` \| `serpentine` \| `aquatic` \| `others` | Body plan: biped, quadruped, hexapod, octopod, avian, serpentine, aquatic, others (default biped). |
 | `--rig-spec` | `standard` \| `mixamo` \| `unity` \| `unreal` \| `vrm` \| `actorcore` | Skeleton naming for a biped: standard, mixamo, unity, unreal, vrm, actorcore (default standard). |
-| `--rig-format` | `glb` \| `fbx` | File format of the rigged model (default glb). |
 
 Examples:
 
 ```bash
-zetta refine rig 1234 --rig-type quadruped --rig-format fbx --yes --out .
+zetta refine rig 1234 --rig-type quadruped --yes --out .
 zetta refine rig 1234 --rig-spec unreal --dry-run
+```
+
+### `zetta refine animate`
+
+Put one to five animations on a model rigged with Auto Rig. Each animation is charged.
+
+The model must be one rigged with `zetta refine rig` (or an animation of one); the same plans as Auto Rig. What it takes depends on the body it was rigged as:
+    humanoid (biped): idle, walk, run, jump, climb, dive, slash, shoot, hurt, fall, turn
+    quadruped, hexapod, octopod: walk · serpentine, aquatic: march · avian, others: none yet
+Every clip comes back in one new model. `zetta asset get <id>` shows a model’s rig.
+
+```
+zetta refine animate <source> [flags]
+```
+
+Kind: **spends credits** · MCP tool `refine_animate`
+
+| Argument / flag | Type | Description |
+|---|---|---|
+| `<source>` | string | The rigged model: an asset id. (**required**) |
+| `--title` | string | Title of the new asset. |
+| `--tag` | string (repeatable) | Tags for the new asset. |
+| `--visibility` | `public` \| `private` | Share publicly, or keep private. |
+| `--format` | string (repeatable) | When downloading: only these formats. |
+| `--yes` | boolean | Spend without asking. Needed when not in a terminal, unless --max-credits covers the price. |
+| `--max-credits` | number | Refuse if this would cost more than this many credits. |
+| `--dry-run` | boolean | Show the price and stop. Nothing is spent. |
+| `--idempotency-key` | string | Reuse the same key to retry a command without paying twice. |
+| `--wait` | boolean | Wait for the job to finish (default: return at once with its id, unless it downloads automatically). |
+| `--timeout` | string | Stop waiting after this long, e.g. 90s, 10m. The job keeps running. |
+| `--out` | string | Download the results into this folder when done (implies --wait). |
+| `--download` | boolean | Wait, then download the results into the current folder (default: the download.auto setting, which is on in a terminal). --no-download returns at once. |
+| `--animation` | string (repeatable) | One to 5 animations (repeat the flag, or separate with commas): idle, walk, run, jump, climb, dive, slash, shoot, hurt, fall, turn, march. (**required**) |
+| `--in-place` | boolean | Keep the model on the spot: no forward travel in the file. |
+| `--file-format` | `glb` \| `fbx` | What the animated model comes back as: glb (default) or fbx. |
+
+Examples:
+
+```bash
+zetta refine animate 1234 --animation walk --animation run --yes --out .
+zetta refine animate 1234 --animation idle,walk,jump --in-place --file-format fbx --dry-run
 ```
 
 ### `zetta refine convert`
@@ -834,7 +904,7 @@ Kind: reads only · MCP tool `asset_list`
 | `--page` | number | Page number (starts at 1). |
 | `--limit` | number | Items per page (max 100). |
 | `--status` | string (repeatable) | Only these statuses (repeat for several). |
-| `--kind` | `img23d` \| `txt23d` \| `multiView23d` \| `retopology` \| `segmentation` \| `smartSegmentation` \| `uvUnwrap` \| `retexture` \| `autoRigging` \| `convertFormat` \| `upload` \| `imageToSplat` \| `worldSplatExport` \| `worldMeshExport` | Only this kind: img23d, txt23d, multiView23d, retopology, segmentation, smartSegmentation, uvUnwrap, retexture, autoRigging, convertFormat, upload, imageToSplat, worldSplatExport, worldMeshExport. |
+| `--kind` | `img23d` \| `txt23d` \| `multiView23d` \| `retopology` \| `segmentation` \| `smartSegmentation` \| `uvUnwrap` \| `retexture` \| `autoRigging` \| `convertFormat` \| `upload` \| `imageToSplat` \| `worldSplatExport` \| `worldMeshExport` \| `animation` \| `outfit` | Only this kind: img23d, txt23d, multiView23d, retopology, segmentation, smartSegmentation, uvUnwrap, retexture, autoRigging, animation, outfit, convertFormat, upload, imageToSplat, worldSplatExport, worldMeshExport. |
 | `--search` | string | Search ids, titles and tags (e.g. 412 or dragon). |
 | `--visibility` | `public` \| `private` | Only shared (public) or private items. |
 | `--group-runs` | boolean | Show each pipeline run as one entry, with the ids of the models it made. |
@@ -1161,13 +1231,13 @@ Kind: reads only · MCP tool `asset_featured`
 
 ## image
 
-Image Studio: generate, edit, compose pictures; remove backgrounds.
+Image Studio: generate, edit, compose pictures; picture tools (cut out, layers, upscale…); remove backgrounds.
 
 ### `zetta image generate`
 
-Make a picture from a text prompt (paid plans).
+Make a picture from a text prompt.
 
-Use --for-3d to get a square picture ready for `zetta generate --image`.
+Use --for-3d to get a square picture ready for `zetta generate --image`. Free accounts have 10 free pictures in all (generate, edit and compose together), on flash at 1K; paid plans are unlimited.
 
 ```
 zetta image generate [flags]
@@ -1179,8 +1249,8 @@ Kind: changes something (free) · MCP tool `image_generate`
 |---|---|---|
 | `--prompt` | string | What to draw. (**required**) |
 | `--aspect-ratio` | `9:16` \| `2:3` \| `3:4` \| `4:5` \| `1:1` \| `5:4` \| `4:3` \| `3:2` \| `16:9` \| `21:9` | Aspect ratio: 9:16, 2:3, 3:4, 4:5, 1:1, 5:4, 4:3, 3:2, 16:9 or 21:9. |
-| `--resolution` | `1K` \| `2K` \| `4K` | Resolution: 1K, 2K or 4K (4K needs a paid plan and the pro engine). |
-| `--engine` | string | Image engine by name: flash or pro (default: the best your plan allows). See `zetta catalog engines --images`. |
+| `--resolution` | `1K` \| `2K` \| `4K` \| `8K` | Resolution: 1K, 2K, 4K or 8K. Free accounts make 1K only; 4K and 8K need a paid plan and the pro engine (a 4K counts as 2 Pro pictures, an 8K as 10). |
+| `--engine` | string | Image engine by name: flash or pro (default: the best your plan allows; flash on a free account). See `zetta catalog engines --images`. |
 | `--for-3d` | boolean | A clean, square 1K picture made to be turned into 3D (overrides aspect ratio, resolution and engine). |
 | `--subject` | `object` \| `environment` | With --for-3d: an object on a plain background (default), or a whole environment. |
 | `--fast` | boolean | Prefer the faster engine (an explicit --engine wins). |
@@ -1197,7 +1267,7 @@ zetta image generate -p "a misty pine forest" --aspect-ratio 21:9 --resolution 4
 
 ### `zetta image edit`
 
-Change a picture with an instruction (paid plans).
+Change a picture with an instruction (free accounts: from their 10 free pictures).
 
 ```
 zetta image edit <image> [flags]
@@ -1210,8 +1280,8 @@ Kind: changes something (free) · MCP tool `image_edit`
 | `<image>` | string | The picture: a file, a URL, or image:<id> from your image library. (**required**) |
 | `--prompt` | string | What to change. (**required**) |
 | `--aspect-ratio` | `9:16` \| `2:3` \| `3:4` \| `4:5` \| `1:1` \| `5:4` \| `4:3` \| `3:2` \| `16:9` \| `21:9` | Aspect ratio: 9:16, 2:3, 3:4, 4:5, 1:1, 5:4, 4:3, 3:2, 16:9 or 21:9. |
-| `--resolution` | `1K` \| `2K` \| `4K` | Resolution: 1K, 2K or 4K (4K needs a paid plan and the pro engine). |
-| `--engine` | string | Image engine by name: flash or pro (default: the best your plan allows). See `zetta catalog engines --images`. |
+| `--resolution` | `1K` \| `2K` \| `4K` \| `8K` | Resolution: 1K, 2K, 4K or 8K. Free accounts make 1K only; 4K and 8K need a paid plan and the pro engine (a 4K counts as 2 Pro pictures, an 8K as 10). |
+| `--engine` | string | Image engine by name: flash or pro (default: the best your plan allows; flash on a free account). See `zetta catalog engines --images`. |
 | `--for-3d` | boolean | A clean, square 1K picture made to be turned into 3D (overrides aspect ratio, resolution and engine). |
 | `--subject` | `object` \| `environment` | With --for-3d: an object on a plain background (default), or a whole environment. |
 | `--fast` | boolean | Prefer the faster engine (an explicit --engine wins). |
@@ -1227,7 +1297,7 @@ zetta image edit image:812 -p "remove the cushion" --for-3d
 
 ### `zetta image compose`
 
-Combine 2–14 pictures into one, following a prompt (paid plans).
+Combine 2–14 pictures into one, following a prompt (free accounts: from their 10 free pictures).
 
 Pictures can be files, URLs or image:<id> entries from your image library, in any mix: at least 2 and at most 14 in all.
 
@@ -1242,8 +1312,8 @@ Kind: changes something (free) · MCP tool `image_compose`
 | `<images>` | string (repeatable) | 2–14 pictures: files, URLs or image:<id>. (**required**) |
 | `--prompt` | string | How to combine them. (**required**) |
 | `--aspect-ratio` | `9:16` \| `2:3` \| `3:4` \| `4:5` \| `1:1` \| `5:4` \| `4:3` \| `3:2` \| `16:9` \| `21:9` | Aspect ratio: 9:16, 2:3, 3:4, 4:5, 1:1, 5:4, 4:3, 3:2, 16:9 or 21:9. |
-| `--resolution` | `1K` \| `2K` \| `4K` | Resolution: 1K, 2K or 4K (4K needs a paid plan and the pro engine). |
-| `--engine` | string | Image engine by name: flash or pro (default: the best your plan allows). See `zetta catalog engines --images`. |
+| `--resolution` | `1K` \| `2K` \| `4K` \| `8K` | Resolution: 1K, 2K, 4K or 8K. Free accounts make 1K only; 4K and 8K need a paid plan and the pro engine (a 4K counts as 2 Pro pictures, an 8K as 10). |
+| `--engine` | string | Image engine by name: flash or pro (default: the best your plan allows; flash on a free account). See `zetta catalog engines --images`. |
 | `--for-3d` | boolean | A clean, square 1K picture made to be turned into 3D (overrides aspect ratio, resolution and engine). |
 | `--subject` | `object` \| `environment` | With --for-3d: an object on a plain background (default), or a whole environment. |
 | `--fast` | boolean | Prefer the faster engine (an explicit --engine wins). |
@@ -1255,6 +1325,84 @@ Examples:
 ```bash
 zetta image compose sofa.png lamp.png rug.png -p "a cosy living room with these items"
 zetta image compose image:812 image:813 ./logo.png -p "the logo on both mugs" --aspect-ratio 16:9
+```
+
+### `zetta image tool`
+
+Run an Image Studio picture tool: cutout, select, scene, effect, sticker, layers, vector, upscale or reframe.
+
+Each result is a new picture in your image library, saved like `zetta image edit`.
+cutout: one object on a transparent background.
+select: one part edited, removed or replaced.
+scene: the subject in a new scene.
+effect: lighting, shadow, reflection or a graphic on a surface.
+sticker: a new picture on a transparent background, from words.
+layers: the picture split into layers, one picture each.
+vector: an editable vector picture.
+upscale: the picture at 2K, 4K or 8K.
+reframe: the same picture in a new aspect ratio.
+Needs per tool: cutout [--target] · select --action and --target or --mask (plus --instruction unless removing) · scene --scene · effect --instruction [--graphic] · sticker --description (no picture) · layers [--names, 2–5] · vector a picture and/or --description · upscale --size · reframe --aspect-ratio [--instruction].
+Counted in pictures as on zetta3d.ai: 1 each (2 at 4K, 10 at 8K), 1 per layer, 5 for vector, 1 / 3 / 10 to upscale to 2K / 4K / 8K. Free accounts spend their 10 free pictures.
+
+```
+zetta image tool <tool> [image] [flags]
+```
+
+Kind: changes something (free) · MCP tool `image_tool`
+
+| Argument / flag | Type | Description |
+|---|---|---|
+| `<tool>` | `cutout` \| `select` \| `scene` \| `effect` \| `sticker` \| `layers` \| `vector` \| `upscale` \| `reframe` | The tool: cutout, select, scene, effect, sticker, layers, vector, upscale or reframe. (**required**) |
+| `<image>` | string | The picture: a file, a URL, or image:<id> (image:<id>/<n> for layer n of a split, from 0). Not for sticker. |
+| `--target` | string | cutout, select: the thing meant, in words ("the red car"). |
+| `--placement` | `inPlace` \| `centered` | cutout: keep the object where it is (inPlace, default) or centre it. |
+| `--action` | `edit` \| `remove` \| `replace` | select: what to do to the part. |
+| `--mask` | string | select: a black-and-white PNG the picture's size; white is what may change. |
+| `--instruction` | string | select (edit, replace): the change. effect: the effect. reframe: what fills the new space. |
+| `--scene` | string | scene: where to put the subject — place, light, mood. |
+| `--description` | string | sticker, vector: the picture to make. |
+| `--graphic` | string | effect: a logo or label to wrap onto the object — a file, URL or image:<id>. |
+| `--names` | string (repeatable) | layers: 2–5 things to lift, back to front (the background is added). Left out, they are found. |
+| `--size` | `2K` \| `4K` \| `8K` | upscale: the size. 4K and 8K need a paid plan. |
+| `--aspect-ratio` | `9:16` \| `2:3` \| `3:4` \| `4:5` \| `1:1` \| `5:4` \| `4:3` \| `3:2` \| `16:9` \| `21:9` | reframe: the new shape. scene, sticker, vector: the shape. |
+| `--resolution` | `1K` \| `2K` \| `4K` \| `8K` | Resolution: 1K, 2K, 4K or 8K. Free accounts make 1K only; 4K and 8K need a paid plan. |
+| `--engine` | string | Image engine by name: flash or pro (default: the best your plan allows; flash on a free account). See `zetta catalog engines --images`. |
+| `--out` | string | Folder to save the picture(s) into (default: the current folder, or the download.dir setting). |
+| `--download` | boolean | Save the picture(s) (default: on, unless the download.auto setting is false). --no-download keeps them in your image library only. |
+
+Examples:
+
+```bash
+zetta image tool cutout ./car.png --target "the red car"
+zetta image tool select image:812 --action replace --target "the sky" --instruction "a stormy sunset"
+zetta image tool layers image:812 --names cat --names lamp
+zetta image tool upscale ./texture.png --size 4K
+zetta image tool reframe image:812 --aspect-ratio 16:9
+zetta image tool sticker --description "a cartoon fox waving"
+```
+
+### `zetta image import`
+
+Add your own pictures to your image library (free): PNG, JPEG or WebP.
+
+Each file becomes a picture in your image library, as an upload in the Image Studio does, and is then used like any library picture (image:<id>) with `image edit`, `image tool`, `generate --image` and the rest. Up to 7.5 MB each. Any plan; nothing is counted.
+
+```
+zetta image import <files...> [flags]
+```
+
+Kind: changes something (free) · MCP tool `image_import`
+
+| Argument / flag | Type | Description |
+|---|---|---|
+| `<files>` | string (repeatable) | Picture files (PNG, JPEG or WebP). (**required**) |
+| `--name` | string | The picture's name in the library (one file only; default: the file name). |
+
+Examples:
+
+```bash
+zetta image import ./sketch.png
+zetta image import ./refs/*.jpg --json
 ```
 
 ### `zetta image list`
@@ -2059,8 +2207,8 @@ Kind: local only · not an MCP tool
 
 Make a 3D model from a text prompt, a picture, or several views.
 
-Pictures can be local files, URLs, or image:<id> from your image library. A prompt is made into a picture first, then into a model.
-Engines: n2.5 (the default; quality levels, parts, quads) and the Smart engines np1 and np1.5 (clean topology to a polygon budget, 8K textures). Every generation needs a paid plan. See `zetta catalog engines` for limits and defaults.
+Pictures can be local files, URLs, or image:<id> from your image library. On n3 a prompt goes straight to the engine; on the other engines it is made into a picture first, then into a model.
+Engines: n3 (the default and recommended on paid plans; our newest: sharper detail, 8K textures, high and ultra quality, parts; no low-poly or quads), n2.5 (the previous engine; adds low-poly and quads), n2 (text, picture or views at high or ultra, textured or not; the one engine free accounts use, and their default) and the Smart engines np1 and np1.5 (clean topology to a polygon budget, 8K textures). Free accounts make plain n2 models from their free credits; every other engine needs a paid plan. See `zetta catalog engines` for limits and defaults.
 The price is checked first: use --dry-run to see it, --yes or --max-credits to spend without a prompt.
 In a terminal it waits, then downloads the results into the current folder (the download.auto setting). Scripts and agents get the asset id at once; add --wait to wait, or --out <folder> to wait and download.
 
@@ -2072,24 +2220,26 @@ Kind: **spends credits** · MCP tool `generate`
 
 | Argument / flag | Type | Description |
 |---|---|---|
-| `--prompt` | string | Describe the object (text to 3D). A picture is made from it first. Not with --image or --view. |
+| `--prompt` | string | Describe the object (text to 3D). n3 and n2 build from the words; the other engines make a picture from it first. Not with --image or --view. |
+| `--negative-prompt` | string | What the model should leave out, up to 255 characters. n3 only, with --prompt alone (not with --image or --view). |
 | `--image` | string | One picture of the object: a file, URL, or image:<id>. |
 | `--view` | string (repeatable) | Multi-view pictures as slot=source: front (required) plus at least one of back, left, right. |
-| `--engine` | `n2.5` \| `n25` \| `np1` \| `np1.5` \| `np15` | Engine: n2.5 (default, or `defaults.engine` from config), np1 or np1.5. |
-| `--quality` | `lowpoly` \| `high` \| `ultra` | N2.5 only: low-poly (1,000–20,000 polygons), high (default, up to 1,000,000) or ultra (up to 2,000,000, a paid extra). |
+| `--engine` | `n3` \| `n2.5` \| `n25` \| `n2` \| `np1` \| `np1.5` \| `np15` | Engine: n3 (default on paid plans, or `defaults.engine` from config), n2.5, n2 (default on free accounts), np1 or np1.5. |
+| `--quality` | `lowpoly` \| `high` \| `ultra` | n3: high (default, 20,000–2,000,000 polygons) or ultra (up to 5,000,000, a paid extra). n2: high (1,000–1,500,000) or ultra (up to 2,000,000). n2.5: lowpoly (1,000–20,000), high (up to 1,000,000) or ultra (up to 2,000,000). Not on np1 or np1.5. |
 | `--texture` | boolean | Textured model (default). --no-texture gives geometry only. (default `true`) |
 | `--pbr` | boolean | PBR materials (on by default for textured models; --no-pbr to skip). |
-| `--texture-quality` | `standard` \| `detailed` \| `extreme` \| `8k` | Texture detail: standard (default), detailed (HD), or extreme (8K, np1 and np1.5 only; 8k is the same). |
-| `--faces` | number | Polygon budget. Defaults to the most the engine and quality allow; another count is a paid extra. See `zetta catalog engines`. |
-| `--quads` | boolean | Quad topology instead of triangles (N2.5 and np1.5). |
-| `--parts` | boolean | Split into separate editable parts (N2.5, geometry only, not low-poly). |
-| `--texture-alignment` | `image` \| `geometry` | Fit the texture to the picture, or to the mesh (default). |
+| `--texture-quality` | `standard` \| `detailed` \| `extreme` \| `8k` | Texture detail: standard (default), detailed (HD; not n2), or extreme (8K: n3, np1 and np1.5; 8k is the same). |
+| `--faces` | number | Polygon budget. Defaults to the quality level’s own count (the most allowed; on n3 and n2 1,000,000 on high and 2,000,000 on ultra); another count is a paid extra. See `zetta catalog engines`. |
+| `--quads` | boolean | Quad topology instead of triangles (n2.5 and np1.5; not n3 or n2). |
+| `--parts` | boolean | Split into separate editable parts (n3 and n2.5, geometry only, not low-poly). |
+| `--texture-alignment` | `image` \| `geometry` | Fit the texture to the picture, or to the mesh (default). Not on n2, like the options below up to --texture-seed. |
 | `--auto-size` | boolean | Scale to real-world size. |
 | `--delight` | boolean | Remove baked-in lighting from the picture before texturing. |
 | `--autofix` | boolean | Clean up the picture before building (slower). |
 | `--compress` | boolean | Compress geometry for a smaller file. |
 | `--uv` | boolean | Unwrap UVs (default). --no-uv is faster and smaller. (default `true`) |
-| `--fast-texture` | boolean | Faster standard-quality texturing. |
+| `--fast-texture` | boolean | Faster texturing, on a textured model at standard texture quality. |
+| `--upscale` | boolean | Upscale a small input picture before building from it. n3 only, with --image or --view. |
 | `--seed` | number | Model seed, for reproducible results. |
 | `--texture-seed` | number | Texture seed. |
 | `--remove-bg` | boolean | Remove the background from the picture(s) first. |
@@ -2110,8 +2260,10 @@ Kind: **spends credits** · MCP tool `generate`
 Examples:
 
 ```bash
-zetta generate --image chair.png --engine n2.5 --out ./models
-zetta generate -p "a low-poly treasure chest" --quality lowpoly --dry-run
+zetta generate --image chair.png --out ./models
+zetta generate -p "a carved wooden treasure chest" --negative-prompt "text, logos" --dry-run
+zetta generate -p "a ceramic teapot" --engine n2 --yes --wait
+zetta generate -p "a low-poly treasure chest" --engine n2.5 --quality lowpoly --dry-run
 zetta generate --view front=f.png --view back=b.png --view left=l.png --view right=r.png --yes --wait
 zetta generate -i photo.jpg --remove-bg --engine np1.5 --quads --faces 8000 --texture-quality extreme --max-credits 200 --out .
 ```
@@ -2133,7 +2285,7 @@ Kind: reads only · MCP tool `quote`
 | `--base` | string | Generation base code: geometry_only, textured, lowpoly, gaussian_splat. |
 | `--modifier` | string (repeatable) | Modifier codes, e.g. multi_view, pbr, detailed_texture. |
 | `--post-process` | string (repeatable) | Finishing-tool codes, e.g. auto_rigging. |
-| `--engine` | string | Engine id (n25, np1, np15, r1, zs2, zs21). |
+| `--engine` | string | Engine id (n3, n25, n2, np1, np15, r1, zs2, zs21). |
 
 ### `zetta commands`
 

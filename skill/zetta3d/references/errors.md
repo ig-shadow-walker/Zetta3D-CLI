@@ -20,7 +20,7 @@ Every error names a code, and most give a hint with the next command to run. As 
 | Code | Meaning | Fix |
 |---|---|---|
 | `USAGE` | A flag or argument is wrong or missing | `zetta <command> --help`; `details.problems` lists each issue |
-| `BUILD_PROBLEMS` | These options don't work together, for example `--parts` on np1 | Follow the message; `zetta catalog engines` shows each engine's options |
+| `BUILD_PROBLEMS` | These options don't work together, for example `--parts` on np1 or `--quads` on n3 | Follow the message; `zetta catalog engines` shows each engine's options |
 | `VALIDATION_FAILED` | The server rejected a field | `details.problems` |
 | `FILE_NOT_FOUND`, `UNSUPPORTED_FILE_TYPE` | The file is missing, or of a type the command doesn't take (pictures: PNG, JPEG or WebP) | Check the path and type |
 | `INVALID_IMAGE`, `FILE_TOO_LARGE` | Pictures must be 128–5000 px and at most 8 MB | Resize or compress the picture |
@@ -50,10 +50,12 @@ The browser doesn't come back to the terminal?
 
 | Code | Fix |
 |---|---|
-| `PLAN_REQUIRED` | There is no plan, so nothing can be generated. See `zetta billing plans` and subscribe with `zetta billing checkout <plan>`, or redeem a trial code with `zetta account redeem <code>` |
+| `PLAN_REQUIRED` | A free account makes plain Zetta N2 models (`zetta generate --engine n2`) and 10 free pictures; this needs a plan. See `zetta billing plans` and subscribe with `zetta billing checkout <plan>`, or redeem a trial code with `zetta account redeem <code>` |
 | `PLAN_CAPABILITY_REQUIRED` | `zetta catalog entitlements` shows what your plan allows; `zetta billing plans` |
 | `EARLY_ACCESS_REQUIRED` | `zetta account early-access "<feature>"` |
-| `IMAGE_EDITING_REQUIRES_PLAN` | Image editing and AI texture maps need a paid plan: `zetta billing plans`, or a trial code with `zetta account redeem <code>` |
+| `IMAGE_EDITING_REQUIRES_PLAN` | AI texture maps need a paid plan: `zetta billing plans`, or a trial code with `zetta account redeem <code>` |
+| `FREE_IMAGES_USED` | A free account's 10 free pictures are used (pictures drawn for 3D count too). Choose a plan for unlimited pictures: `zetta billing plans` |
+| `IMAGE_RESOLUTION_REQUIRES_PLAN` | Free accounts make pictures at 1K: leave out `--resolution`, or choose a plan |
 | `IMAGE_4K_REQUIRES_PLAN`, `IMAGE_PRO_MODEL_REQUIRES_PLAN` | Use `--resolution 2K`, or the default image engine, or upgrade |
 | `SPLAT_NOT_IN_API` | Splats, worlds and video uploads don't work with an API key. Sign in with `zetta auth login`, or make them on the website |
 | `PIPELINE_EDIT_NOT_ALLOWED` | With an API key, pipelines can be listed, estimated and run, but not created or changed. Run a saved pipeline by id, or sign in with `zetta auth login` to edit it |

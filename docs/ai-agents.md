@@ -120,7 +120,7 @@ Branch on `code` or on the exit code, and follow `hint`.
 3. `--idempotency-key <key>` makes retries safe: the same key is never charged twice, and the result says `"charged": false` for a replay.
 4. The user can set a standing limit with `zetta config set spend.maxPerCommand N`.
 
-**No plan.** There is no free tier. Every spending command (3D models, finishing tools, pictures, AI tags and rig checks, pipeline runs and drafts) fails with `PLAN_REQUIRED` (exit code 4) when the account has no plan. Nothing is spent, and retrying won't help. Tell the user, who can choose a plan (`zetta billing plans`, then `zetta billing checkout <plan>`) or redeem a trial code (`zetta account redeem <code>`). Both need the user's browser sign-in. `zetta account credits --json` has `canSpend` to check first.
+**Free accounts.** A free account (`zetta catalog entitlements --json` → `threeD.paidPlan` is `false`) makes plain Zetta N2 models from its free credits (`zetta generate` uses `--engine n2` there; no tuning flags, no finishing tools) and has 10 free pictures (`images.freeImagesLeft`; flash at 1K). Every other spending command (other engines, finishing tools, splats, pipeline runs and drafts, AI tags and rig checks, 2K/4K/8K pictures) fails with `PLAN_REQUIRED` (exit code 4), and pictures past the 10 with `FREE_IMAGES_USED`. Nothing is spent, and retrying won't help. Tell the user, who can choose a plan (`zetta billing plans`, then `zetta billing checkout <plan>`) or redeem a trial code (`zetta account redeem <code>`). Both need the user's browser sign-in. `zetta account credits --json` has `canSpend` to check first.
 
 **Long jobs.** Never block an agent's shell for minutes. Start the job (it returns at once with an `id`), then `zetta asset wait <id> --timeout 90s`, repeated while the exit code is 10. Use `--out <folder>` only when the wait fits your timeout. Pipeline runs work the same way with `zetta run wait`.
 
@@ -175,13 +175,14 @@ Use the absolute path: desktop apps don't see your shell's `PATH`.
 # Start of a session: who, which credential, and can the account spend?
 zetta auth status && zetta account credits && zetta catalog entitlements
 
-# Picture → textured model, downloaded
-zetta generate -i photo.jpg --remove-bg --engine n2.5 --max-credits 150 --out ./out
+# Picture → textured model, downloaded (on n3, the default engine)
+zetta generate -i photo.jpg --remove-bg --max-credits 150 --out ./out
 
 # Game-ready character
 zetta refine retopo 123 --faces 5000 --max-credits 100 --wait --timeout 90s
 zetta asset rig-check 124
-zetta refine rig 124 --rig-type biped --rig-format fbx --max-credits 60 --out ./out
+zetta refine rig 124 --rig-type biped --max-credits 60 --wait --timeout 90s
+zetta refine animate 125 --animation idle,walk,run --file-format fbx --max-credits 60 --out ./out
 
 # Many inputs: one pipeline batch instead of many separate jobs
 # (creating a pipeline needs a browser sign-in; an API key runs saved pipelines by id)

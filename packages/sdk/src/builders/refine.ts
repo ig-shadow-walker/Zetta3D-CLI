@@ -6,13 +6,16 @@
  * (format, size, density) are the server's own, run here so a refusal costs nothing.
  */
 import {
+  ANIMATION_IDS,
   CONVERT_FORMATS,
   CONVERT_ORIENTATIONS,
   CONVERT_TEXTURE_FORMATS,
   FBX_PRESETS,
   HUMANOID_RIG_TYPE,
+  MAX_ANIMATIONS_PER_RUN,
   MAX_PROMPT_LENGTH,
   MESH_FORMATS,
+  QUAD_NO_8K_MESSAGE,
   N25_FACE_LIMITS,
   OPERATIONS,
   R1_FACE_LIMITS,
@@ -27,6 +30,7 @@ import {
   priceOf,
   problem,
   retiredModelMessage,
+  type AnimationId,
   type BuildResult,
   type ConvertFormat,
   type ConvertOrientation,
@@ -44,7 +48,7 @@ import {
   type RigType,
 } from './common'
 
-export const REFINE_TOOL_IDS = ['retopo', 'segment', 'uv', 'texture', 'rig', 'convert'] as const
+export const REFINE_TOOL_IDS = ['retopo', 'segment', 'uv', 'texture', 'rig', 'animate', 'convert'] as const
 export type RefineToolId = (typeof REFINE_TOOL_IDS)[number]
 
 /** One option of a tool, described for help text and schema generation. */
@@ -52,7 +56,7 @@ export interface RefineOptionInfo {
   /** The key on `RefineInput`. */
   name: string
   /** `views` is a map of side → picture address (front, back, left, right). */
-  type: 'enum' | 'boolean' | 'integer' | 'number' | 'string' | 'string[]' | 'views'
+  type: 'enum' | 'enum[]' | 'boolean' | 'integer' | 'number' | 'string' | 'string[]' | 'views'
   values?: readonly string[]
   default?: string | number | boolean
   min?: number
@@ -224,7 +228,27 @@ export const REFINE_TOOLS: Readonly<Record<RefineToolId, RefineToolInfo>> = {
         description: 'Skeleton naming for a humanoid: standard (the rigger’s own, finger bones included), mixamo, unity (Humanoid), unreal (UE5 Mannequin), vrm (VRM 1.0) or actorcore.',
         only: 'rigType biped',
       },
-      { name: 'rigOutFormat', type: 'enum', values: RIG_OUT_FORMATS, default: 'glb', description: 'What the rigged mesh comes back as.' },
+    ],
+  },
+  animate: {
+    id: 'animate',
+    label: '3D Animation',
+    description:
+      'Puts one to five animations on a model rigged with Auto Rig, as one file with every clip. Each animation is charged.',
+    codes: [OPERATIONS.ANIMATION_RETARGET],
+    accepts: { any: ['GLB', 'FBX'] },
+    maxSourceBytes: { any: 150 * MB },
+    options: [
+      {
+        name: 'animations',
+        type: 'enum[]',
+        values: ANIMATION_IDS,
+        required: true,
+        description:
+          'One to five animations. A humanoid takes idle, walk, run, jump, climb, dive, slash, shoot, hurt, fall and turn; four, six and eight legs take walk; snakes and fish take march; winged and other bodies take none yet.',
+      },
+      { name: 'animateInPlace', type: 'boolean', default: false, description: 'Keep the model on the spot: no forward travel in the file.' },
+      { name: 'animationOutFormat', type: 'enum', values: RIG_OUT_FORMATS, default: 'glb', description: 'What the animated model comes back as.' },
     ],
   },
   convert: {
@@ -264,6 +288,11 @@ export const REFINE_TOOLS: Readonly<Record<RefineToolId, RefineToolInfo>> = {
 // ------------------------------------------------------------------------------------- inputs
 
 export interface RefineSourceInput extends RequestMetadata {
+  /**
+   * The source is a quad mesh (its asset records quads), when known. AI Texturing never paints 8K on
+   * one: the server refuses the pair before the charge.
+   */
+  sourceQuads?: boolean
   /** One of your own assets. Exactly one of this and `sourceFileUrl`. */
   sourcePostId?: number
   /** A mesh by address; its format is read from the `.glb`, `.obj` or `.fbx` extension. */
@@ -312,7 +341,16 @@ export interface TextureOptions {
 export interface RigOptions {
   rigType?: RigType
   rigSpec?: RigSpec
+  /**
+   * Retired from the tool on 2026-12-21, as on the website: a rig comes back as GLB. The server
+   * still reads it, so a request built elsewhere may carry it; this builder refuses it.
+   */
   rigOutFormat?: RigOutFormat
+}
+export interface AnimateOptions {
+  animations?: AnimationId[]
+  animateInPlace?: boolean
+  animationOutFormat?: RigOutFormat
 }
 export interface ConvertOptions {
   outputFormat?: ConvertFormat
@@ -339,18 +377,23 @@ export interface RefineOptionsByTool {
   uv: UvOptions
   texture: TextureOptions
   rig: RigOptions
+  animate: AnimateOptions
   convert: ConvertOptions
 }
 
 export type RefineInput<T extends RefineToolId = RefineToolId> = RefineSourceInput & RefineOptionsByTool[T]
 
-const SOURCE_KEYS = ['sourcePostId', 'sourceFileUrl', 'sourceFormat', 'sourceBytes', 'sourceTriangles']
+const SOURCE_KEYS = ['sourcePostId', 'sourceFileUrl', 'sourceFormat', 'sourceBytes', 'sourceTriangles', 'sourceQuads']
 const METADATA_KEYS = ['title', 'tags', 'availability', 'origin']
 
 /** Options a tool once had and no longer does, with what to do instead. */
 const RETIRED_OPTIONS: Partial<Record<RefineToolId, Record<string, string>>> = {
   retopo: {
     faceLevel: 'faceLevel was the retired Zetta N1’s control. Set faces (500–20,000 triangles, 500–10,000 quads) instead.',
+  },
+  rig: {
+    rigOutFormat:
+      'A rig comes back as GLB, as on the website. For an FBX, convert the rigged model afterwards (refine convert --to fbx), or use asset export.',
   },
 }
 /** Keys a tool still reads although they are not listed as options. */
@@ -373,6 +416,8 @@ export function refineOperation(tool: RefineToolId, options: Record<string, unkn
       return TEXTURE_TIER_CODES[(options.tier as TextureTier) ?? 'standard'] ?? OPERATIONS.RETEXTURE
     case 'rig':
       return OPERATIONS.AUTO_RIGGING
+    case 'animate':
+      return OPERATIONS.ANIMATION_RETARGET
     case 'convert':
       return convertTier(options as ConvertOptions)
   }
@@ -392,6 +437,13 @@ export function convertTier(options: ConvertOptions): string {
     options.pivotToCenterBottom === true ||
     (options.scaleFactor !== undefined && options.scaleFactor !== 1)
   return advanced ? OPERATIONS.CONVERT_FORMAT_ADVANCED : OPERATIONS.CONVERT_FORMAT
+}
+
+/** How many times a tool's code is charged: once, or once per animation on an animation run. */
+export function chargedTimes(tool: RefineToolId, options: Record<string, unknown> = {}): number {
+  if (tool !== 'animate') return 1
+  const count = Array.isArray(options.animations) ? new Set(options.animations).size : 0
+  return Math.max(1, count)
 }
 
 /** The engine or mode a tool's formats and size limit depend on. */
@@ -440,8 +492,9 @@ export function costOf(
   const code = refineOperation(tool, options)
   // Retopology is priced per engine, and runs on Zetta R1.
   const model = tool === 'retopo' ? 'r1' : undefined
-  const base = priceOf(prices, code, model)
-  if (base === null) return null
+  const one = priceOf(prices, code, model)
+  if (one === null) return null
+  const base = one * chargedTimes(tool, options)
   if (!needsConversion(tool, sourceFormats, options)) return base
   // A missing conversion price makes the total unknown rather than equal to the base.
   const convert = priceOf(prices, OPERATIONS.CONVERT_FORMAT)
@@ -463,6 +516,7 @@ const OPERATION_LABELS: Record<string, string> = {
   uv: 'Smart UV',
   texture: 'AI Texturing',
   rig: 'Auto Rigging',
+  animate: '3D Animation',
   convert: 'Format conversion',
 }
 
@@ -747,14 +801,44 @@ function buildRig(opts: RigOptions, problems: Problem[]): ToolBuild {
       fields.rigSpec = opts.rigSpec
     }
   }
-  if (
-    opts.rigOutFormat !== undefined &&
-    checkEnum(problems, 'rigOutFormat', opts.rigOutFormat, RIG_OUT_FORMATS) &&
-    opts.rigOutFormat !== 'glb'
-  ) {
-    fields.rigOutFormat = opts.rigOutFormat
-  }
+  // rigOutFormat is retired (`RETIRED_OPTIONS`): a rig comes back as GLB.
   return { code: OPERATIONS.AUTO_RIGGING, fields }
+}
+
+function buildAnimate(opts: AnimateOptions, input: RefineSourceInput, problems: Problem[]): ToolBuild {
+  const fields: Fields = {}
+  // The server animates a library asset's own rig: it reads the skeleton's body from that row.
+  if (input.sourceFileUrl !== undefined && input.sourceFileUrl.trim() !== '') {
+    problems.push(
+      problem('ANIMATION_NEEDS_ASSET', 'An animation runs on one of your models rigged with Auto Rig: give its asset id, not a file.', 'sourceFileUrl'),
+    )
+  }
+  const list = opts.animations
+  if (list === undefined || (Array.isArray(list) && list.length === 0)) {
+    problems.push(problem('ANIMATIONS_REQUIRED', `Choose one to ${MAX_ANIMATIONS_PER_RUN} animations, such as walk.`, 'animations'))
+  } else if (!Array.isArray(list)) {
+    problems.push(problem('INVALID_OPTION', 'animations must be a list, such as ["walk", "run"].', 'animations'))
+  } else {
+    const unique = [...new Set(list.map((name) => String(name).trim().toLowerCase()))]
+    const unknown = unique.filter((name) => !(ANIMATION_IDS as readonly string[]).includes(name))
+    if (unknown.length > 0) {
+      problems.push(problem('UNKNOWN_ANIMATION', `${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not an animation. Choose from: ${ANIMATION_IDS.join(', ')}.`, 'animations'))
+    } else if (unique.length > MAX_ANIMATIONS_PER_RUN) {
+      problems.push(problem('TOO_MANY_ANIMATIONS', `At most ${MAX_ANIMATIONS_PER_RUN} animations in one run; this asks for ${unique.length}.`, 'animations'))
+    } else {
+      fields.animations = unique as AnimationId[]
+    }
+  }
+  // Each has a default at the server (off, GLB), so only a different choice travels.
+  if (opts.animateInPlace === true) fields.animateInPlace = true
+  if (
+    opts.animationOutFormat !== undefined &&
+    checkEnum(problems, 'animationOutFormat', opts.animationOutFormat, RIG_OUT_FORMATS) &&
+    opts.animationOutFormat !== 'glb'
+  ) {
+    fields.animationOutFormat = opts.animationOutFormat
+  }
+  return { code: OPERATIONS.ANIMATION_RETARGET, fields }
 }
 
 function buildConvert(opts: ConvertOptions, problems: Problem[]): ToolBuild {
@@ -842,6 +926,8 @@ const FIELD_ORDER: ReadonlyArray<keyof CreateGenerationRequest> = [
   'rigType',
   'rigSpec',
   'rigOutFormat',
+  'animations',
+  'animationOutFormat',
   'outputFormat',
   'forceSymmetry',
   'flattenBottom',
@@ -915,9 +1001,17 @@ export function buildRefineRequest<T extends RefineToolId>(
     case 'rig':
       built = buildRig(input as RigOptions, problems)
       break
+    case 'animate':
+      built = buildAnimate(input as AnimateOptions, input, problems)
+      break
     case 'convert':
       built = buildConvert(input as ConvertOptions, problems)
       break
+  }
+
+  // No 8K on a quad mesh (2026-12-12): quad files come back with a heavily compressed texture.
+  if (tool === 'texture' && input.sourceQuads === true && (input as TextureOptions).tier === '8k') {
+    problems.push(problem('QUAD_NO_8K', QUAD_NO_8K_MESSAGE, 'tier'))
   }
 
   const metadata = buildMetadata(input, problems)
@@ -935,5 +1029,6 @@ export function buildRefineRequest<T extends RefineToolId>(
   request.origin = metadata.origin
 
   const quote: QuoteSpec = { postProcess: [built.code], ...(built.model ? { model: built.model } : {}) }
-  return { ok: true, request, quote, warnings }
+  const times = chargedTimes(tool, fields as Record<string, unknown>)
+  return { ok: true, request, quote, warnings, ...(times > 1 ? { quoteTimes: times } : {}) }
 }

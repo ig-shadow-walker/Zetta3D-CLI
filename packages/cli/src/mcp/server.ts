@@ -17,12 +17,13 @@ export interface McpOptions {
   env?: NodeJS.ProcessEnv
 }
 
-export const MCP_INSTRUCTIONS = `Zetta 3D tools: generate 3D models from text or pictures, refine them (retopology, segmentation, UVs, texturing, rigging, conversion), make pictures, and run pipelines.
+export const MCP_INSTRUCTIONS = `Zetta 3D tools: generate 3D models from text or pictures, refine them (retopology, segmentation, UVs, texturing, rigging, animation, conversion), make pictures, and run pipelines.
 
 - Start with account_show (credits) and catalog_entitlements (what the plan allows).
 - Paid tools quote first. Pass dryRun: true to see the price; pass yes: true or maxCredits: <n> to spend. Every call returns the asset id.
 - Jobs take minutes. Do not wait in one call: start the job, then call asset_wait with timeout "50s" until status is success (or failed). Use out: "<folder>" to download files; tools return file paths.
 - Local files: pass paths (pictures, GLB, video). Library pictures: "image:<id>". Library models: their numeric id.
+- For an exact picture job (cut out, remove or replace one part, a new scene, layers, vector, upscale, a new aspect ratio) use image_tool rather than image_edit.
 - Errors are JSON with a code, a message and a hint naming the next step.`
 
 /** Tool name for a command: path joined with underscores (`asset list` → `asset_list`). */

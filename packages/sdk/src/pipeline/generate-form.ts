@@ -150,8 +150,8 @@ export const MODEL_CAPABILITIES: Readonly<Record<GenModel, ModelCapabilities>> =
   },
 }
 
-/** The engines each generate tab offers. */
-export const GENERATE_ENGINES = ['n1', 'n25'] as const
+/** The engines each generate tab offers in a pipeline. Zetta N1 was retired (recipes naming it still load). */
+export const GENERATE_ENGINES = ['n25'] as const
 export const SMART_ENGINES = ['np1', 'np15'] as const
 
 export const MULTI_VIEW_MODIFIER = 'multi_view'
@@ -203,7 +203,7 @@ export const DEFAULT_FORM: Readonly<GenerateForm> = {
   imageFromPrompt: false,
   removeBackground: true,
   controlMode: true,
-  model: 'n1',
+  model: 'n25',
   imageUrl: '',
   prompt: '',
   title: '',

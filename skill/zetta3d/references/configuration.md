@@ -15,7 +15,7 @@ zetta config unset <key>
 |---|---|---|
 | `output` | `text`, `json`, `ndjson` | Default output format. Otherwise: text in a terminal, JSON when piped |
 | `defaults.wait` | `true` / `false` | Paid commands wait for their job unless `--no-wait` is given |
-| `defaults.engine` | `n2.5`, `np1`, `np1.5` | Default engine for `zetta generate` (`n2.5` when unset). N1 is retired: a saved `n1` fails with a message saying so; set another engine or unset it |
+| `defaults.engine` | `n3`, `n2.5`, `n2`, `np1`, `np1.5` | Default engine for `zetta generate` (when unset: `n3` on a paid plan, `n2` on a free account). N1 is retired: a saved `n1` fails with a message saying so; set another engine or unset it |
 | `download.auto` | `true` / `false` | Download finished jobs into the folder you run `zetta` in. Unset: on in a terminal, off for scripts and agents. See [Automatic downloads](#automatic-downloads) |
 | `skills.auto` | `true` / `false` | Install the agent skill for Claude Code, Codex and Cursor automatically, and keep it current (default `true`). `zetta skill uninstall` sets it to `false`; `zetta skill install` back to `true` |
 | `download.dir` | a folder | Where downloads go instead of the current folder. A relative path starts from the current folder, e.g. `models` |

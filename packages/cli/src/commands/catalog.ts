@@ -36,6 +36,9 @@ export const catalogEngines = defineCommand({
         label: e.label,
         description: e.description,
         tab: e.tab === 'smart' ? 'Generate Smart 3D' : 'Generate 3D',
+        default: e.default,
+        freeDefault: e.freeDefault,
+        recommended: e.default,
         paidOnly: e.paidOnly,
         inputs: e.inputs,
         qualities: e.qualities,
@@ -64,8 +67,15 @@ export const catalogEngines = defineCommand({
   text: (r: { generate?: Array<Record<string, unknown>>; splat?: Array<Record<string, unknown>>; refine?: Array<Record<string, unknown>>; imageEngines?: Array<Record<string, unknown>> }) => {
     if (r.imageEngines) return table(r.imageEngines, ['name', 'resolutions', 'locked'])
     return [
-      '3D engines (zetta generate --engine <flag>; every generation needs a paid plan):',
-      table(r.generate!.map((e) => ({ flag: e.flag, label: e.label, tab: e.tab, about: e.description }))),
+      '3D engines (zetta generate --engine <flag>; free accounts generate with n2 from their free credits, every other engine needs a paid plan):',
+      table(
+        r.generate!.map((e) => ({
+          flag: e.default ? `${String(e.flag)} (default)` : e.freeDefault ? `${String(e.flag)} (free accounts' default)` : e.flag,
+          label: e.label,
+          tab: e.tab,
+          about: e.description,
+        })),
+      ),
       '',
       'Splat engines (zetta splat create --engine <flag>):',
       table(r.splat!.map((e) => ({ flag: e.flag, label: e.label, about: e.description }))),
@@ -92,7 +102,7 @@ export const catalogPricing = defineCommand({
 
 export const catalogEntitlements = defineCommand({
   path: ['catalog', 'entitlements'],
-  summary: 'What your plan allows: generating at all, engines, multi-view, low-poly, quads, private models, concurrency.',
+  summary: 'What your plan allows: engines, finishing tools, multi-view, low-poly, quads, private models, concurrency, and free pictures left.',
   kind: 'read',
   input: z.object({}),
   async run(ctx) {
@@ -103,9 +113,11 @@ export const catalogEntitlements = defineCommand({
     return {
       plan: threeD.plan,
       threeD: {
-        // No plan, no generating: an account without a paid plan cannot run any 3D or image job.
-        generate: Boolean(e.allowsPrivateGenerations),
-        engines: { n25: Boolean(e.allowsZettaN25), np1: Boolean(e.allowsZettaNp1), np15: Boolean(e.allowsZettaNp1) },
+        // Every account generates: a free one plain Zetta N2 models from its free credits, a paid plan every engine.
+        generate: true,
+        paidPlan: Boolean(e.allowsPrivateGenerations),
+        // Zetta N3 is unlocked by the same plan flag as N2.5; Zetta N2 is open to every account.
+        engines: { n3: Boolean(e.allowsZettaN25), n25: Boolean(e.allowsZettaN25), n2: true, np1: Boolean(e.allowsZettaNp1), np15: Boolean(e.allowsZettaNp1) },
         finishingTools: Boolean(e.allowsPostProcess),
         splat: Boolean(e.allowsSplat ?? e.allowsPrivateGenerations),
         privateModels: Boolean(e.allowsPrivateGenerations),
@@ -116,7 +128,18 @@ export const catalogEntitlements = defineCommand({
         maxFaceCount: e.maxFaceCount,
         maxConcurrentJobs: e.maxConcurrentJobs ?? concurrency?.total ?? null,
       },
-      images: { editing: images.entitlements.allowsImageEditing, fourK: images.entitlements.allows4kImages, proEngine: images.entitlements.allowsProImageModel },
+      images: {
+        editing: images.entitlements.allowsImageEditing,
+        fourK: images.entitlements.allows4kImages,
+        proEngine: images.entitlements.allowsProImageModel,
+        // A free account: 10 pictures in all, at 1K. Null on a paid plan, which is unlimited.
+        maxResolution: images.entitlements.maxImageResolution ?? null,
+        freeImageLimit: images.entitlements.freeImageLimit ?? null,
+        freeImagesLeft: images.entitlements.freeImagesLeft ?? null,
+        ...(images.entitlements.proPicturesLeft !== undefined
+          ? { proPicturesPerMonth: images.entitlements.proPicturesPerMonth ?? null, proPicturesLeft: images.entitlements.proPicturesLeft, proPicturesResetAt: images.entitlements.proPicturesResetAt ?? null }
+          : {}),
+      },
     }
   },
 })
@@ -130,7 +153,7 @@ export const quote = defineCommand({
     base: z.string().optional().describe('Generation base code: geometry_only, textured, lowpoly, gaussian_splat.'),
     modifier: z.array(z.string()).optional().describe('Modifier codes, e.g. multi_view, pbr, detailed_texture.'),
     postProcess: z.array(z.string()).optional().describe('Finishing-tool codes, e.g. auto_rigging.'),
-    engine: z.string().optional().describe('Engine id (n25, np1, np15, r1, zs2, zs21).'),
+    engine: z.string().optional().describe('Engine id (n3, n25, n2, np1, np15, r1, zs2, zs21).'),
   }),
   async run(ctx, input) {
     if (!input.base && !input.postProcess?.length) throw usageError('Give --base or --post-process.')

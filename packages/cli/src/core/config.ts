@@ -30,7 +30,7 @@ export const BUILT_IN_PROFILES: Record<string, Profile> = {
 export const CONFIG_KEYS: Record<string, { type: 'string' | 'number' | 'boolean' | 'enum' | 'list'; values?: string[]; description: string }> = {
   output: { type: 'enum', values: ['text', 'json', 'ndjson'], description: 'Default output format (otherwise text in a terminal, JSON when piped).' },
   'defaults.wait': { type: 'boolean', description: 'Wait for paid jobs to finish unless --no-wait is given.' },
-  'defaults.engine': { type: 'string', description: 'Default engine for `zetta generate` (n2.5, np1, np1.5; n2.5 when unset).' },
+  'defaults.engine': { type: 'string', description: 'Default engine for `zetta generate` (n3, n2.5, n2, np1, np1.5). When unset: n3 on a paid plan, n2 on a free account.' },
   'download.auto': {
     type: 'boolean',
     description: 'Download finished jobs into the folder you run zetta in. Unset: on in a terminal, off for scripts and agents. --download / --no-download override it per command.',

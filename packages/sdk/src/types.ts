@@ -110,7 +110,21 @@ export interface ThreeDEntitlementsResponse {
 
 export interface ImageEntitlementsResponse {
   plan: string
-  entitlements: { allowsImageEditing: boolean; allows4kImages: boolean; allowsProImageModel: boolean }
+  entitlements: {
+    allowsImageEditing: boolean
+    allows4kImages: boolean
+    allowsProImageModel: boolean
+    /** A free account's only size ('1K'); null on a paid plan. */
+    maxImageResolution?: string | null
+    /** A free account's pictures in all (10); null on a paid plan, which is unlimited. */
+    freeImageLimit?: number | null
+    /** How many of them are left; null on a paid plan. */
+    freeImagesLeft?: number | null
+    /** A paid plan's Pro pictures a month, how many are left, and when the count starts again. */
+    proPicturesPerMonth?: number | null
+    proPicturesLeft?: number | null
+    proPicturesResetAt?: string | null
+  }
 }
 
 export interface ImageModel {
@@ -169,6 +183,12 @@ export interface Generation {
   isFeatured?: boolean
   faceCount: number | null
   polygonType: string | null
+  /**
+   * The Auto Rig skeleton it carries, if any: the body it was fitted for, and why it cannot be
+   * animated (`rig_outdated`: rigged before 2026-10-22, rig it again; `no_animations`: a body with
+   * none yet). Null on a model with no Auto Rig skeleton. Older servers leave it out.
+   */
+  rig?: { type: string; blocked: 'rig_outdated' | 'no_animations' | null } | null
   result: GenerationResult | null
   errorMessage: string | null
   createdAt: string
@@ -270,7 +290,7 @@ export interface InlineImage {
 export interface GenerateImageInput {
   prompt: string
   aspectRatio?: string
-  resolution?: '1K' | '2K' | '4K'
+  resolution?: '1K' | '2K' | '4K' | '8K'
   model?: string
   for3D?: boolean
   subject?: 'object' | 'environment'
@@ -283,7 +303,7 @@ export interface EditImageInput {
   image?: InlineImage
   sourcePostId?: number
   aspectRatio?: string
-  resolution?: '1K' | '2K' | '4K'
+  resolution?: '1K' | '2K' | '4K' | '8K'
   model?: string
   for3D?: boolean
   subject?: 'object' | 'environment'
@@ -296,8 +316,47 @@ export interface ComposeImageInput {
   images?: InlineImage[]
   sourcePostIds?: number[]
   aspectRatio?: string
-  resolution?: '1K' | '2K' | '4K'
+  resolution?: '1K' | '2K' | '4K' | '8K'
   model?: string
+}
+
+/** The Image Studio's picture tools (POST /2d/tools, 2026-12-09). */
+export type PictureToolName = 'cutout' | 'select' | 'scene' | 'effect' | 'sticker' | 'layers' | 'vector' | 'upscale' | 'reframe'
+
+/**
+ * One picture tool's request. The picture is `sourcePostId` (with `sourceIndex` for one layer of a split) or
+ * `image` inline; `sticker` takes none and `vector` may. Which other fields a tool needs is checked by the server.
+ */
+export interface PictureToolInput {
+  tool: PictureToolName
+  sourcePostId?: number
+  sourceIndex?: number
+  image?: InlineImage
+  model?: string
+  resolution?: '1K' | '2K' | '4K' | '8K'
+  aspectRatio?: string
+  target?: string
+  placement?: 'inPlace' | 'centered'
+  action?: 'edit' | 'remove' | 'replace'
+  mask?: InlineImage
+  instruction?: string
+  scene?: string
+  description?: string
+  graphicPostId?: number
+  graphic?: InlineImage
+  names?: string[]
+  size?: '2K' | '4K' | '8K'
+}
+
+/** A picture tool's answer: an image result, plus what the tool made and how many pictures it counted as. */
+export interface PictureToolResult extends ImageResult {
+  tool: PictureToolName
+  prompt: string
+  aspectRatio: string | null
+  resolution: string
+  /** A layer split's layer names, one per picture, back to front. Null for every other tool. */
+  layers: string[] | null
+  pictures: number
 }
 
 // ── Tools ──────────────────────────────────────────────────────────────────

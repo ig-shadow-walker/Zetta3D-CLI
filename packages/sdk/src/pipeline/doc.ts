@@ -8,7 +8,7 @@
  *   photo: { kind: seed_picture }
  *   clean: { kind: remove_background, from: photo }
  *   model: { kind: generate_3d, from: clean, engine: n25, quality: high, output: textured }
- *   rig:   { kind: rigging, from: model, rigType: biped, rigSpec: standard, format: fbx }
+ *   rig:   { kind: rigging, from: model, rigType: biped, rigSpec: standard }
  * ```
  *
  * Each step is keyed by its id. `from` names the step (and, where it has several, the output) it

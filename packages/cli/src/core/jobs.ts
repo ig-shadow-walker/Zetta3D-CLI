@@ -1,4 +1,5 @@
 import {
+  ANIMATIONS_FOR,
   assertSucceeded,
   fileFormat,
   selectResultFiles,
@@ -7,6 +8,7 @@ import {
   type GenerationDetail,
   type Quote,
   type QuoteRequest,
+  type RigType,
   type ZettaClient,
 } from '@zetta3d/sdk'
 import { resolve } from 'node:path'
@@ -20,6 +22,7 @@ const ENGINE_LABELS: Record<string, string> = {
   n1: 'Zetta N1',
   n2: 'Zetta N2',
   n25: 'Zetta N2.5',
+  n3: 'Zetta N3',
   np1: 'Zetta Np1',
   np15: 'Zetta Np1.5',
   r1: 'Zetta R1',
@@ -43,6 +46,8 @@ const FEATURE_LABELS: Record<string, string> = {
   worldSplatExport: 'world splat export',
   worldMeshExport: 'world mesh export',
   worldColliderExport: 'world collider export',
+  animation: '3D animation',
+  outfit: 'outfit',
 }
 
 export function engineLabel(id: string | null | undefined): string | null {
@@ -69,6 +74,11 @@ export interface AssetSummary {
   files: Array<{ key: string; format: string; bytes: number | null; label: string | null }>
   thumbnailUrl: string | null
   pipelineRunId: number | null
+  /**
+   * The Auto Rig skeleton it carries: its body, why it cannot be animated (null when it can), and the
+   * animations `zetta refine animate` puts on it. Null when it has none; absent from an older server.
+   */
+  rig?: { type: string; blocked: 'rig_outdated' | 'no_animations' | null; animations: string[] } | null
   createdAt: string
   updatedAt: string
   shareUrl?: string
@@ -95,6 +105,17 @@ export function summarizeAsset(generation: Generation, siteUrl?: string): AssetS
     })),
     thumbnailUrl: generation.thumbnailURL ?? null,
     pipelineRunId: generation.pipelineRunId ?? null,
+    ...(generation.rig === undefined
+      ? {}
+      : {
+          rig: generation.rig
+            ? {
+                type: generation.rig.type,
+                blocked: generation.rig.blocked,
+                animations: generation.rig.blocked ? [] : [...(ANIMATIONS_FOR[generation.rig.type as RigType] ?? [])],
+              }
+            : null,
+        }),
     createdAt: generation.createdAt,
     updatedAt: generation.updatedAt,
   }
@@ -168,6 +189,8 @@ export async function runPaidJob(
     what: string
     request: Record<string, unknown>
     quote: QuoteRequest
+    /** How many times the quoted price is charged: once per animation on an animation run. */
+    quoteTimes?: number
     flags: SpendFlags & WaitFlags & { idempotencyKey?: string }
     formats?: string[]
     /** Runs after the spend is approved and before submitting: uploads, picture generation. Returns the final request. */
@@ -176,7 +199,7 @@ export async function runPaidJob(
 ): Promise<JobOutcome | DryRunOutcome> {
   const plan = waitPlan(ctx, job.flags)
   ctx.out.progress({ stage: 'quote', message: 'Checking the price…' })
-  const quote = await client.catalog.quote(job.quote)
+  const quote = timesQuote(await client.catalog.quote(job.quote), job.quoteTimes)
   const decision = await authorizeSpend(ctx, quote, job.flags, job.what)
   if (!decision.go) return { dryRun: true, credits: quote.credits, lines: quote.lines, request: job.request }
 
@@ -217,6 +240,15 @@ export async function runPaidJob(
     if (result.next) outcome.next = result.next
   }
   return outcome
+}
+
+/**
+ * A quote charged `times` times: the server bills one line per animation, and its quote route prices
+ * a code once (it refuses one given twice), so the line is repeated here as the charge repeats it.
+ */
+export function timesQuote<T extends { credits: number; lines: Array<{ credits: number }> }>(quote: T, times: number | undefined): T {
+  if (!times || times <= 1) return quote
+  return { ...quote, credits: quote.credits * times, lines: Array.from({ length: times }, () => quote.lines).flat() }
 }
 
 /**

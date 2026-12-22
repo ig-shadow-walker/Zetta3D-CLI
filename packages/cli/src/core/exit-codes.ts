@@ -25,6 +25,8 @@ const BY_CODE: Record<string, number> = {
   INVALID_IMAGE: ExitCode.USAGE,
   FILE_NOT_FOUND: ExitCode.USAGE,
   MODEL_CAPABILITY_UNSUPPORTED: ExitCode.USAGE,
+  // An animation the model's body cannot take (a fish cannot run).
+  ANIMATION_DOES_NOT_FIT: ExitCode.USAGE,
   PIPELINE_NOT_RUNNABLE: ExitCode.USAGE,
   RUN_NEEDS_INPUT: ExitCode.USAGE,
   UNKNOWN_PRICE: ExitCode.USAGE,
@@ -50,6 +52,9 @@ const BY_CODE: Record<string, number> = {
   IMAGE_EDITING_REQUIRES_PLAN: ExitCode.ACCESS,
   IMAGE_4K_REQUIRES_PLAN: ExitCode.ACCESS,
   IMAGE_PRO_MODEL_REQUIRES_PLAN: ExitCode.ACCESS,
+  // A free account's pictures: all 10 used, or a size above 1K.
+  FREE_IMAGES_USED: ExitCode.ACCESS,
+  IMAGE_RESOLUTION_REQUIRES_PLAN: ExitCode.ACCESS,
   FORBIDDEN: ExitCode.ACCESS,
   INSUFFICIENT_CREDITS: ExitCode.CREDITS,
   INSUFFICIENT_AI_TOKENS: ExitCode.CREDITS,
@@ -59,6 +64,8 @@ const BY_CODE: Record<string, number> = {
   API_KEY_NOT_FOUND: ExitCode.NOT_FOUND,
   JOB_LIMIT_REACHED: ExitCode.CONFLICT,
   GEN3D_NOT_READY: ExitCode.CONFLICT,
+  // The model has no Auto Rig skeleton an animation can use yet: rig it (again) first.
+  RIG_REQUIRED: ExitCode.CONFLICT,
   GEN3D_ALREADY_SUBMITTED: ExitCode.CONFLICT,
   GEN3D_ALREADY_FINISHED: ExitCode.CONFLICT,
   GEN3D_NO_FILES: ExitCode.CONFLICT,

@@ -214,16 +214,66 @@ describe('rig', () => {
     expect(ok('rig', { ...POST, rigType: 'quadruped', rigSpec: 'standard' }).request).not.toHaveProperty('rigSpec')
   })
 
-  it('sends another body and the output format', () => {
-    expect(ok('rig', { ...POST, rigType: 'quadruped', rigOutFormat: 'fbx' }).request).toMatchObject({
-      rigType: 'quadruped',
-      rigOutFormat: 'fbx',
-    })
+  it('sends another body', () => {
+    expect(ok('rig', { ...POST, rigType: 'quadruped' }).request).toMatchObject({ rigType: 'quadruped' })
     expect(ok('rig', { ...POST, rigType: 'others' }).request.rigType).toBe('others')
+  })
+
+  it('no longer takes an output format: a rig comes back as GLB, as on the website (2026-12-21)', () => {
+    expect(codes('rig', { ...POST, rigOutFormat: 'fbx' })).toEqual(['OPTION_RETIRED'])
+    expect(codes('rig', { ...POST, rigOutFormat: 'glb' })).toEqual(['OPTION_RETIRED'])
+    expect(REFINE_TOOLS.rig.options.map((o) => o.name)).not.toContain('rigOutFormat')
   })
 
   it('refuses a naming it does not offer, the old vendor-named one included', () => {
     expect(codes('rig', { ...POST, rigSpec: 'legacy' as never })).toEqual(['INVALID_OPTION'])
+  })
+})
+
+describe('animate', () => {
+  it('sends the animations, one charge each, and nothing else by default', () => {
+    const result = ok('animate', { ...POST, animations: ['walk', 'run'] })
+    expect(result.request).toEqual({ spec: { postProcess: ['animation_retarget'] }, sourcePostId: 5, animations: ['walk', 'run'], origin: 'cli' })
+    expect(result.quote).toEqual({ postProcess: ['animation_retarget'] })
+    expect(result.quoteTimes).toBe(2)
+    expect(ok('animate', { ...POST, animations: ['idle'] }).quoteTimes).toBeUndefined()
+  })
+
+  it('sends in place and an FBX only when chosen', () => {
+    expect(ok('animate', { ...POST, animations: ['walk'], animateInPlace: true, animationOutFormat: 'fbx' }).request).toMatchObject({
+      animateInPlace: true,
+      animationOutFormat: 'fbx',
+    })
+    const plain = ok('animate', { ...POST, animations: ['walk'], animateInPlace: false, animationOutFormat: 'glb' }).request
+    expect(plain).not.toHaveProperty('animateInPlace')
+    expect(plain).not.toHaveProperty('animationOutFormat')
+  })
+
+  it('takes one to five known animations, each once', () => {
+    expect(codes('animate', POST)).toEqual(['ANIMATIONS_REQUIRED'])
+    expect(codes('animate', { ...POST, animations: [] })).toEqual(['ANIMATIONS_REQUIRED'])
+    expect(codes('animate', { ...POST, animations: ['moonwalk' as never] })).toEqual(['UNKNOWN_ANIMATION'])
+    expect(codes('animate', { ...POST, animations: ['idle', 'walk', 'run', 'jump', 'climb', 'dive'] })).toEqual(['TOO_MANY_ANIMATIONS'])
+    expect(ok('animate', { ...POST, animations: ['walk', 'walk', 'run'] }).request.animations).toEqual(['walk', 'run'])
+  })
+
+  it('runs on a library asset, never a file', () => {
+    expect(codes('animate', { sourceFileUrl: 'https://cdn.example.com/a.glb', animations: ['walk'] })).toEqual(['ANIMATION_NEEDS_ASSET'])
+  })
+
+  it('is charged once per animation', () => {
+    const prices = { items: [{ code: 'animation_retarget', credits: 17, model: null }] }
+    expect(costOf('animate', prices, { animations: ['walk'] })).toBe(17)
+    expect(costOf('animate', prices, { animations: ['walk', 'run', 'jump'] })).toBe(51)
+    expect(refineOperation('animate')).toBe('animation_retarget')
+  })
+})
+
+describe('texture on a quad mesh', () => {
+  it('never paints 8K on one, as the server refuses (2026-12-12)', () => {
+    expect(codes('texture', { ...POST, imageUrl: REF, tier: '8k', sourceQuads: true })).toEqual(['QUAD_NO_8K'])
+    expect(ok('texture', { ...POST, imageUrl: REF, tier: 'hd', sourceQuads: true }).request.spec.postProcess).toEqual(['retexture_hd'])
+    expect(ok('texture', { ...POST, imageUrl: REF, tier: '8k' }).request.spec.postProcess).toEqual(['retexture_8k'])
   })
 })
 
@@ -390,6 +440,7 @@ describe('the catalogue', () => {
       uv: POST,
       texture: { ...POST, imageUrl: REF },
       rig: POST,
+      animate: { ...POST, animations: ['walk'] },
       convert: { ...POST, outputFormat: 'FBX' },
     }
     for (const tool of REFINE_TOOL_IDS) {

@@ -56,9 +56,18 @@ export const ASSET_KINDS = [
   'imageToSplat',
   'worldSplatExport',
   'worldMeshExport',
+  'animation',
+  'outfit',
 ] as const
 
 const assetId = z.number().int().positive().describe('The asset id (shown by `zetta asset list`).')
+
+/** One line about a model's Auto Rig skeleton: its body, and what `refine animate` can put on it. */
+function rigLine(rig: NonNullable<AssetSummary['rig']>): string {
+  if (rig.blocked === 'rig_outdated') return `${rig.type} · rigged before 2026-10-22: rig it again to animate it`
+  if (rig.blocked === 'no_animations' || rig.animations.length === 0) return `${rig.type} · no animations for this body yet`
+  return `${rig.type} · animate with: ${rig.animations.join(', ')}`
+}
 
 const renderAsset = (a: AssetSummary) =>
   [
@@ -67,6 +76,7 @@ const renderAsset = (a: AssetSummary) =>
     a.tags.length ? `  tags:     ${a.tags.join(', ')}` : '',
     `  visible:  ${a.availability}${a.shareUrl ? ` (${a.shareUrl})` : ''}`,
     a.files.length ? `  files:    ${a.files.map((f) => f.format).join(', ')}` : '',
+    a.rig ? `  rig:      ${rigLine(a.rig)}` : '',
     `  created:  ${a.createdAt}`,
   ]
     .filter(Boolean)
@@ -90,7 +100,7 @@ export const assetList = defineCommand({
   input: z.object({
     ...pageShape,
     status: z.array(z.enum(STATUSES)).optional().describe('Only these statuses (repeat for several).'),
-    kind: z.enum(ASSET_KINDS).optional().describe('Only this kind: img23d, txt23d, multiView23d, retopology, segmentation, smartSegmentation, uvUnwrap, retexture, autoRigging, convertFormat, upload, imageToSplat, worldSplatExport, worldMeshExport.'),
+    kind: z.enum(ASSET_KINDS).optional().describe('Only this kind: img23d, txt23d, multiView23d, retopology, segmentation, smartSegmentation, uvUnwrap, retexture, autoRigging, animation, outfit, convertFormat, upload, imageToSplat, worldSplatExport, worldMeshExport.'),
     search: z.string().max(120).optional().describe('Search ids, titles and tags (e.g. 412 or dragon).'),
     visibility: z.enum(['public', 'private']).optional().describe('Only shared (public) or private items.'),
     groupRuns: z.boolean().optional().describe('Show each pipeline run as one entry, with the ids of the models it made.'),

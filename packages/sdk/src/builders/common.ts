@@ -23,14 +23,28 @@ export interface QuoteSpec {
 }
 
 export type BuildResult<T> =
-  | { ok: true; request: T; quote: QuoteSpec; warnings: string[] }
+  | {
+      ok: true
+      request: T
+      quote: QuoteSpec
+      warnings: string[]
+      /**
+       * How many times the quoted price is charged, when more than once: an animation run is billed
+       * once per animation, and the quote route prices one (it refuses a code given twice).
+       */
+      quoteTimes?: number
+    }
   | { ok: false; problems: Problem[] }
 
 /** Every engine id the server knows. Ours, never a supplier's. */
-export const GEN_MODELS = ['n25', 'np1', 'np15', 'r1', 'zs2', 'zs21'] as const
+export const GEN_MODELS = ['n3', 'n25', 'n2', 'np1', 'np15', 'r1', 'zs2', 'zs21'] as const
 export type GenModel = (typeof GEN_MODELS)[number]
 
-/** What a request that names no model gets on the server: Zetta N2.5 since N1 was retired. */
+/**
+ * What a request that names no model gets ON THE SERVER: still Zetta N2.5. The CLI names its engine
+ * on every generation (Zetta N3 on a paid plan, N2 on a free account), so this only reads requests
+ * that leave the model out, such as a conversion's polygon limit.
+ */
 export const DEFAULT_GEN_MODEL: GenModel = 'n25'
 
 /**
@@ -38,8 +52,7 @@ export const DEFAULT_GEN_MODEL: GenModel = 'n25'
  * name (400) and charges nothing; the builders refuse them first with the same sentence.
  */
 export const RETIRED_MODELS: Readonly<Record<string, string>> = {
-  n1: 'Zetta N1 has been retired. Use Zetta N2.5 or Np1.',
-  n2: 'Zetta N2 has been retired. Use Zetta N2.5 or Np1.',
+  n1: 'Zetta N1 has been retired. Use Zetta N3, N2.5 or Np1.',
 }
 
 /** The retirement sentence for an engine id, or `null` when it is not a retired one. */
@@ -74,6 +87,8 @@ export const OPERATIONS = {
   RETEXTURE_HD: 'retexture_hd',
   RETEXTURE_8K: 'retexture_8k',
   AUTO_RIGGING: 'auto_rigging',
+  /** One per animation: the server bills it once per clip asked for. */
+  ANIMATION_RETARGET: 'animation_retarget',
   CONVERT_FORMAT: 'convert_format',
   CONVERT_FORMAT_ADVANCED: 'convert_format_advanced',
   WORLD_SPLAT_EXPORT: 'world_splat_export',
@@ -108,6 +123,33 @@ export const RIG_SPECS = ['standard', 'mixamo', 'unity', 'unreal', 'vrm', 'actor
 export type RigSpec = (typeof RIG_SPECS)[number]
 export const RIG_OUT_FORMATS = ['glb', 'fbx'] as const
 export type RigOutFormat = (typeof RIG_OUT_FORMATS)[number]
+
+/**
+ * THE ANIMATIONS AN AUTO RIG SKELETON TAKES (2026-12-11), per body — the server's own list
+ * (`animation-presets.ts`). A humanoid takes eleven; four, six and eight legs walk; snakes and fish
+ * march; winged and other bodies take none yet.
+ */
+export const HUMANOID_ANIMATIONS = ['idle', 'walk', 'run', 'jump', 'climb', 'dive', 'slash', 'shoot', 'hurt', 'fall', 'turn'] as const
+export const ANIMATION_IDS = [...HUMANOID_ANIMATIONS, 'march'] as const
+export type AnimationId = (typeof ANIMATION_IDS)[number]
+export const ANIMATIONS_FOR: Readonly<Record<RigType, readonly AnimationId[]>> = {
+  biped: HUMANOID_ANIMATIONS,
+  quadruped: ['walk'],
+  hexapod: ['walk'],
+  octopod: ['walk'],
+  serpentine: ['march'],
+  aquatic: ['march'],
+  avian: [],
+  others: [],
+}
+/**
+ * NO 8K TEXTURE ON A QUAD MESH (2026-12-12): a quad model comes back with a heavily compressed
+ * texture, so 8K looked worse than HD. Word for word as the server refuses it, before the charge.
+ */
+export const QUAD_NO_8K_MESSAGE = '8K textures are not available on a quad mesh. Choose HD texture, or triangles.'
+
+/** At most this many animations in one run. Each one is charged. */
+export const MAX_ANIMATIONS_PER_RUN = 5
 
 export const CONVERT_FORMATS = ['GLTF', 'FBX', 'USDZ', 'OBJ', 'STL', '3MF'] as const
 export type ConvertFormat = (typeof CONVERT_FORMATS)[number]
@@ -155,7 +197,11 @@ export interface CreateGenerationRequest {
   polygonType?: 'triangle' | 'quadrilateral'
   /** `Geometry` is the untextured low-poly mode. */
   generationType?: 'Normal' | 'LowPoly' | 'Geometry'
+  /** What the model should leave out (Zetta N3, with a prompt alone). Up to 255 characters. */
+  negativePrompt?: string
   // engine tuning
+  /** Enlarge a small input picture before building from it (Zetta N3 only). */
+  upscale?: boolean
   autoSize?: boolean
   textureAlignment?: 'original_image' | 'geometry'
   textureFast?: boolean
@@ -180,6 +226,10 @@ export interface CreateGenerationRequest {
   rigType?: RigType
   rigSpec?: RigSpec
   rigOutFormat?: RigOutFormat
+  /** An animation run: which animations, one to five, in our words (`walk`, `run`…). */
+  animations?: AnimationId[]
+  /** What an animated model comes back as. `glb` when omitted. */
+  animationOutFormat?: RigOutFormat
   outputFormat?: ConvertFormat
   splatResolution?: WorldSplatResolution
   meshVariant?: WorldMeshVariant
@@ -207,6 +257,7 @@ export interface CreateGenerationRequest {
 
 export const MAX_URL_LENGTH = 2048
 export const MAX_PROMPT_LENGTH = 1024
+export const MAX_NEGATIVE_PROMPT_LENGTH = 255
 export const MAX_TITLE_LENGTH = 255
 export const MAX_TAGS = 20
 export const MAX_TAG_LENGTH = 64
@@ -356,6 +407,21 @@ export const N25_FACE_LIMITS = {
   ultra: { triangle: { min: 1_000, max: 2_000_000 }, quad: { min: 1_000, max: 150_000 } },
 } as const
 
+/** Zetta N2's ranges: to 1,500,000 faces, or 2,000,000 with Ultra. Triangles only. */
+export const N2_FACE_LIMITS = {
+  standard: { min: 1_000, max: 1_500_000 },
+  ultra: { min: 1_000, max: 2_000_000 },
+} as const
+
+/**
+ * Zetta N3's ranges: to 2,000,000 triangles, or 5,000,000 with Ultra. 20,000 is the engine's
+ * recommended minimum, held as the floor. Triangles only: it builds no quads.
+ */
+export const N3_FACE_LIMITS = {
+  standard: { min: 20_000, max: 2_000_000 },
+  ultra: { min: 20_000, max: 5_000_000 },
+} as const
+
 /**
  * The polygon count the server accepts for a job, read the way the server reads it: from the
  * model, the paid base and modifiers, and the topology. A job that names no model is read as
@@ -371,7 +437,13 @@ export function faceLimitsFor(
   if (model === 'np1') return NP1_FACE_LIMITS
   if (model === 'np15') return quad ? NP15_FACE_LIMITS.quad : NP15_FACE_LIMITS.triangle
   if (model === 'r1') return quad ? R1_FACE_LIMITS.quad : R1_FACE_LIMITS.triangle
-  // N2.5 is the one engine with rungs; anything else falls back as the server's table does.
+  if (model === 'n3') {
+    return modifiers.includes(OPERATIONS.DETAILED_GEOMETRY) ? N3_FACE_LIMITS.ultra : N3_FACE_LIMITS.standard
+  }
+  if (model === 'n2') {
+    return modifiers.includes(OPERATIONS.DETAILED_GEOMETRY) ? N2_FACE_LIMITS.ultra : N2_FACE_LIMITS.standard
+  }
+  // N2.5's rungs carry their own tables; anything else falls back as the server's table does.
   if (model !== 'n25') return SHARED_FACE_LIMITS
   const rung =
     base === OPERATIONS.LOWPOLY

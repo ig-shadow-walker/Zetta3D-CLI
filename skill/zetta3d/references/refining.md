@@ -58,7 +58,7 @@ Repaints the texture from a reference picture, a description, both, or pictures 
 | `--reference <picture>` | A file, URL or `image:<id>` showing the look you want |
 | `--prompt "…"` | A description. It is turned into a reference picture first (needs image editing on your plan) |
 | `--view side=picture` (repeat) | Reference pictures of several sides instead: `front` (required), `back`, `left`, `right`. Not with `--reference` or `--prompt` |
-| `--tier standard\|hd\|8k` | Texture resolution: standard (2K), hd (4K) or 8k, each at its own price |
+| `--tier standard\|hd\|8k` | Texture resolution: standard (2K), hd (4K) or 8k, each at its own price. A quad mesh goes up to hd: 8k is refused on quads |
 | `--alignment image\|geometry` | Follow the picture (default) or the mesh |
 | `--pbr` / `--no-pbr` | PBR materials (on by default) |
 | `--no-bake` | Don't bake material effects into the base texture (baked by default) |
@@ -81,15 +81,43 @@ Adds a skeleton so the model can be animated.
 |---|---|
 | `--rig-type biped\|quadruped\|hexapod\|octopod\|avian\|serpentine\|aquatic\|others` | Body plan (default `biped`). `others` is for a creature none of the others describe |
 | `--rig-spec standard\|mixamo\|unity\|unreal\|vrm\|actorcore` | Bone naming, for a biped only: standard (default), mixamo, unity (Humanoid), unreal (UE5 Mannequin), vrm (VRM 1.0) or actorcore |
-| `--rig-format glb\|fbx` | File format of the rigged model (default `glb`) |
+
+The rigged model comes back as GLB, as on the website. For an FBX, convert it afterwards with `zetta refine convert --to fbx` (or `zetta asset export`). `--rig-format` is no longer taken.
 
 Not sure which body plan? `zetta asset rig-check <id>` looks at the model and suggests one (for example `quadruped`, with a reason). Add 1–4 `--frame <picture>` flags to give it your own renders, from different angles, instead of the thumbnail. Rig checks need a paid plan.
 
 ```bash
 zetta asset rig-check 1234
 zetta asset rig-check 1234 --frame front.png --frame side.png --frame back.png
-zetta refine rig 1234 --rig-type quadruped --rig-format fbx --yes --out ./models
+zetta refine rig 1234 --rig-type quadruped --yes --out ./models
 zetta refine rig 1234 --rig-spec unreal --dry-run
+```
+
+## Animation: `zetta refine animate`
+
+Puts ready-made animations on a model rigged with `zetta refine rig`, as the website's 3D Animation tab does. The source must be a library asset id (not a file or URL) of an Auto Rig model; dressed and outfit models are not taken.
+
+| Flag | What it does |
+|---|---|
+| `--animation <name>` (repeat, or comma-separated) | 1–5 animations. Required |
+| `--in-place` | Keep the body in place instead of moving through the scene (for game engines that move the character themselves) |
+| `--file-format glb\|fbx` | File format of the animated model (default `glb`) |
+
+Which animations fit depends on the body the model was rigged as:
+
+| Body | Animations |
+|---|---|
+| `biped` | idle, walk, run, jump, climb, dive, slash, shoot, hurt, fall, turn |
+| `quadruped`, `hexapod`, `octopod` | walk |
+| `serpentine`, `aquatic` | march |
+| `avian`, `others` | none yet |
+
+`zetta asset get <id>` shows the model's rig and what it can be animated with. A model rigged before 22 October 2026 has to be rigged again first. Each animation is charged on its own, so three animations cost three times one; `--dry-run` shows the total.
+
+```bash
+zetta asset get 1234
+zetta refine animate 1234 --animation walk --animation run --yes --out ./models
+zetta refine animate 1234 --animation idle,walk,jump --in-place --file-format fbx --dry-run
 ```
 
 ## Conversion
@@ -139,7 +167,8 @@ Each step returns the new asset's id, so tools chain naturally:
 ```bash
 id=$(zetta generate -i robot.png --engine n2.5 --max-credits 100 --wait --json | jq -r .id)
 topo=$(zetta refine retopo "$id" --faces 6000 --max-credits 60 --wait --json | jq -r .id)
-zetta refine rig "$topo" --rig-type biped --rig-format fbx --max-credits 60 --out ./out
+rig=$(zetta refine rig "$topo" --rig-type biped --max-credits 60 --wait --json | jq -r .id)
+zetta refine animate "$rig" --animation idle,walk,run --max-credits 60 --out ./out
 ```
 
 For the same chain over many inputs, use a [pipeline](pipelines.md).

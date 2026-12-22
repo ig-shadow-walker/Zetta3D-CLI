@@ -16,7 +16,7 @@ steps:
   clean:  { kind: remove_background, from: photo }
   model:  { kind: generate_3d, from: clean, engine: n25, quality: high, output: textured }
   topo:   { kind: retopology, from: model, engine: r1, faces: 10000 }
-  rig:    { kind: rigging, from: topo, rigType: biped, rigSpec: standard, format: fbx }
+  rig:    { kind: rigging, from: topo, rigType: biped, rigSpec: standard }
 ```
 
 How the format works:
@@ -46,7 +46,7 @@ Run `zetta pipeline schema` to print four complete example recipes. `zetta pipel
 | `texture` | mesh (+ optional reference picture) | mesh | `tier: standard\|detailed\|8k`, `prompt`, `reference`, `removeReferenceBackground`, `alignment`, `bake`, `pbr`, `fast`, `delight` |
 | `texture_multiview` | mesh (+ optional views) | mesh | as `texture`, with `views: {front, back?, left?, right?}` instead of `prompt`/`reference`. Without wired views or a `views` setting, each run asks for the pictures |
 | `smart_uv` | mesh | mesh | `bake`, `orientation: as-is\|+x\|-x\|+y\|-y`, `compress` |
-| `rigging` | mesh | mesh | `rigType: biped\|quadruped\|avian\|serpentine\|aquatic\|hexapod\|octopod\|others`, `rigSpec: standard\|mixamo\|unity\|unreal\|vrm\|actorcore` (humanoids only), `format: glb\|fbx` |
+| `rigging` | mesh | mesh | `rigType: biped\|quadruped\|avian\|serpentine\|aquatic\|hexapod\|octopod\|others`, `rigSpec: standard\|mixamo\|unity\|unreal\|vrm\|actorcore` (humanoids only). The rig comes back as GLB; an older recipe's `format` is still read and ignored |
 
 Zetta N1 is retired. Recipes that still name it load with a warning; change the step to `n25`. Older recipes that feed views into `generate_3d` or `generate_smart_3d` are read as the multi-view step, with a warning.
 

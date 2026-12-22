@@ -170,9 +170,15 @@ step('image list', () => `${expectOk(zetta(['image', 'list', '--limit', '5']), '
 step('pipeline list', () => `${expectOk(zetta(['pipeline', 'list']), 'pipeline list').items.length} pipelines`, needs)
 step('quote', () => `${expectOk(zetta(['quote', '--base', 'textured', '--engine', 'n2.5']), 'quote').credits} credits`, needs)
 
-for (const engine of ['n2.5', 'np1', 'np1.5']) {
+for (const engine of ['n3', 'n2.5', 'n2', 'np1', 'np1.5']) {
   const allowed =
-    engine === 'n2.5' ? entitlements?.threeD?.engines?.n25 : entitlements?.threeD?.engines?.np1
+    engine === 'n3'
+      ? entitlements?.threeD?.engines?.n3
+      : engine === 'n2.5'
+        ? entitlements?.threeD?.engines?.n25
+        : engine === 'n2'
+          ? entitlements?.threeD?.engines?.n2
+          : entitlements?.threeD?.engines?.np1
   step(`generate --dry-run (${engine})`, () => {
     const r = expectOk(zetta(['generate', '-p', 'a small ceramic mug', '--engine', engine, '--dry-run']), 'generate dry run')
     return `${r.credits} credits`

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_GENERATE_ENGINE,
   ENGINES,
   GENERATE_ENGINE_IDS,
   buildGenerateRequest,
+  defaultEngineFor,
   defaultFaceCount,
   faceCountRange,
   needsImageForPrompt,
   type GenerateInput,
+  type ThreeDEntitlements,
 } from '../../src/builders/gen3d'
 
 /*
@@ -17,8 +20,16 @@ import {
 
 const IMG = 'https://cdn.example.com/chair.png'
 
+/*
+ * Most of these vectors describe Zetta N2.5, ported from the Studio, so the helpers name it unless a
+ * test names another engine. The default engine (Zetta N3) has its own block at the end.
+ */
+function build(input: GenerateInput) {
+  return buildGenerateRequest({ engine: 'n25', ...input })
+}
+
 function ok(input: GenerateInput) {
-  const result = buildGenerateRequest(input)
+  const result = build(input)
   if (!result.ok) throw new Error(`expected valid, got: ${result.problems.map((p) => p.message).join('; ')}`)
   return result
 }
@@ -28,7 +39,7 @@ function req(input: GenerateInput) {
 }
 
 function codes(input: GenerateInput): string[] {
-  const result = buildGenerateRequest(input)
+  const result = build(input)
   return result.ok ? [] : result.problems.map((p) => p.code)
 }
 
@@ -37,16 +48,25 @@ function modifiers(input: GenerateInput): string[] {
 }
 
 describe('the default engine', () => {
-  it('is Zetta N2.5', () => {
-    expect(req({ imageUrl: IMG }).model).toBe('n25')
+  it('is Zetta N3, named on the request', () => {
+    expect(DEFAULT_GENERATE_ENGINE).toBe('n3')
+    const result = buildGenerateRequest({ imageUrl: IMG })
+    expect(result.ok && result.request.model).toBe('n3')
+    expect(result.ok && result.quote.model).toBe('n3')
   })
 
   it('refuses a retired engine by name, before anything is charged', () => {
-    for (const engine of ['n1', 'n2']) {
-      const result = buildGenerateRequest({ engine: engine as never, imageUrl: IMG })
-      expect(!result.ok && result.problems.map((p) => p.code)).toEqual(['ENGINE_RETIRED'])
-      expect(!result.ok && result.problems[0]?.message).toMatch(/has been retired\. Use Zetta N2\.5 or Np1\./)
-    }
+    const result = buildGenerateRequest({ engine: 'n1' as never, imageUrl: IMG })
+    expect(!result.ok && result.problems.map((p) => p.code)).toEqual(['ENGINE_RETIRED'])
+    expect(!result.ok && result.problems[0]?.message).toMatch(/has been retired\. Use Zetta N3, N2\.5 or Np1\./)
+  })
+
+  it('takes Zetta N2, the free accounts\' engine, and picks it for a free account', () => {
+    const result = buildGenerateRequest({ engine: 'n2', imageUrl: IMG })
+    expect(result.ok && result.request.model).toBe('n2')
+    expect(defaultEngineFor(undefined)).toBe('n3')
+    expect(defaultEngineFor({ allowsPrivateGenerations: true } as ThreeDEntitlements)).toBe('n3')
+    expect(defaultEngineFor({ allowsPrivateGenerations: false } as ThreeDEntitlements)).toBe('n2')
   })
 })
 
@@ -179,9 +199,9 @@ describe('exactly one input mode', () => {
     expect(codes({ prompt: '   ' })).toEqual(['NO_INPUT'])
   })
 
-  /* The Studio always makes the picture first; the server draws one itself for a bare prompt. */
-  it('accepts a bare prompt on every engine, warning that the server draws the picture unseen', () => {
-    for (const engine of GENERATE_ENGINE_IDS) {
+  /* The Studio makes the picture first; the server draws one itself for a bare prompt. N3 needs none. */
+  it('accepts a bare prompt on every engine, warning where the server draws the picture unseen', () => {
+    for (const engine of ['n25', 'np1', 'np15'] as const) {
       const result = ok({ engine, prompt: 'a weathered helmet' })
       expect(result.request.prompt).toBe('a weathered helmet')
       expect(result.request).not.toHaveProperty('imageUrl')
@@ -282,7 +302,7 @@ describe('the Ultra rung', () => {
   })
 
   it('refuses a count outside the rung’s range', () => {
-    const result = buildGenerateRequest({ imageUrl: IMG, quality: 'lowpoly', faceCount: 200_000 })
+    const result = build({ imageUrl: IMG, quality: 'lowpoly', faceCount: 200_000 })
     expect(result.ok).toBe(false)
     expect(!result.ok && result.problems[0]?.message).toMatch(/between 1,000 and 20,000/)
   })
@@ -364,8 +384,8 @@ describe('the texture quality', () => {
     expect(modifiers({ imageUrl: IMG })).not.toContain('detailed_texture')
   })
 
-  it('bills the detailed band on every engine', () => {
-    for (const engine of GENERATE_ENGINE_IDS) {
+  it('bills the detailed band on every engine that has one', () => {
+    for (const engine of GENERATE_ENGINE_IDS.filter((e) => e !== 'n2')) {
       expect(modifiers({ engine, imageUrl: IMG, textureQuality: 'detailed' })).toContain('detailed_texture')
     }
   })
@@ -421,7 +441,9 @@ describe('the tuning options', () => {
   it('send the Studio’s fit-to-mesh alignment by default, and nothing else', () => {
     for (const engine of GENERATE_ENGINE_IDS) {
       const request = req({ engine, imageUrl: IMG })
-      expect(request.textureAlignment).toBe('geometry')
+      // Zetta N2 takes no tuning options, so it gets none, not even the default alignment.
+      if (engine === 'n2') expect(request).not.toHaveProperty('textureAlignment')
+      else expect(request.textureAlignment).toBe('geometry')
       for (const key of ['autoSize', 'autofixImage', 'compressGeometry', 'delight', 'exportUv', 'textureFast']) {
         expect(request).not.toHaveProperty(key)
       }
@@ -437,10 +459,18 @@ describe('the tuning options', () => {
     expect(codes({ imageUrl: IMG, modelSeed: 1.5 })).toEqual(['SEED_NOT_WHOLE'])
   })
 
-  it('send the fast texture setting, and warn that it does nothing on a paid tier', () => {
-    expect(req({ imageUrl: IMG, textureFast: true }).textureFast).toBe(true)
-    const result = ok({ imageUrl: IMG, textureFast: true, textureQuality: 'detailed' })
-    expect(result.warnings.join(' ')).toMatch(/textureFast/)
+  it('send the fast texture setting on a standard textured model, on every engine that takes it', () => {
+    for (const engine of GENERATE_ENGINE_IDS.filter((e) => e !== 'n2')) {
+      expect(req({ engine, imageUrl: IMG, textureFast: true }).textureFast).toBe(true)
+    }
+  })
+
+  it('drop the fast texture setting, with a warning, on a paid tier or an untextured model', () => {
+    for (const extra of [{ textureQuality: 'detailed' as const }, { output: 'geometry' as const }]) {
+      const result = ok({ imageUrl: IMG, textureFast: true, ...extra })
+      expect(result.request).not.toHaveProperty('textureFast')
+      expect(result.warnings.join(' ')).toMatch(/textureFast/)
+    }
   })
 })
 
@@ -607,17 +637,22 @@ describe('engines', () => {
   it('refuses engines that do not generate meshes, and names it', () => {
     expect(codes({ engine: 'r1' as never, imageUrl: IMG })).toEqual(['ENGINE_NOT_FOR_GENERATION'])
     expect(codes({ engine: 'zs2' as never, imageUrl: IMG })).toEqual(['ENGINE_NOT_FOR_GENERATION'])
-    expect(codes({ engine: 'n3' as never, imageUrl: IMG })).toEqual(['INVALID_OPTION'])
+    expect(codes({ engine: 'n4' as never, imageUrl: IMG })).toEqual(['INVALID_OPTION'])
   })
 
-  it('lists the three generation engines under our own names, all on paid plans', () => {
+  it('lists the five generation engines under our own names, newest first; all but N2 on paid plans', () => {
     expect(Object.keys(ENGINES)).toEqual([...GENERATE_ENGINE_IDS])
-    expect([...GENERATE_ENGINE_IDS]).toEqual(['n25', 'np1', 'np15'])
+    expect([...GENERATE_ENGINE_IDS]).toEqual(['n3', 'n25', 'n2', 'np1', 'np15'])
     for (const engine of Object.values(ENGINES)) {
       expect(engine.label).toMatch(/^Zetta Np?[\d.]+$/)
       expect(engine.description).toBeTruthy()
-      expect(engine.paidOnly).toBe(true)
+      expect(engine.paidOnly).toBe(engine.id !== 'n2')
+      expect(engine.default).toBe(engine.id === 'n3')
+      expect(engine.freeDefault).toBe(engine.id === 'n2')
     }
+    expect(ENGINES.n2.tab).toBe('generate')
+    expect(ENGINES.n3.label).toBe('Zetta N3')
+    expect(ENGINES.n3.tab).toBe('generate')
     expect(ENGINES.n25.tab).toBe('generate')
     expect(ENGINES.np1.tab).toBe('smart')
     expect(ENGINES.np15.tab).toBe('smart')
@@ -637,7 +672,7 @@ describe('engines', () => {
     expect(ENGINES.n25.untexturedLowpoly).toBe(true)
     expect(ENGINES.n25.defaults.quality).toBe('high')
     expect(ENGINES.np1.defaults.quality).toBeNull()
-    for (const engine of Object.values(ENGINES)) expect(engine.defaults.textureAlignment).toBe('geometry')
+    for (const engine of Object.values(ENGINES)) expect(engine.defaults.textureAlignment).toBe(engine.id === 'n2' ? 'original_image' : 'geometry')
   })
 
   it('opens every face band on a count inside its own range', () => {
@@ -648,12 +683,205 @@ describe('engines', () => {
         expect(band.default).toBeLessThanOrEqual(band.max)
       }
     }
+    expect(ENGINES.n3.faceCounts).toHaveLength(2)
     expect(ENGINES.n25.faceCounts).toHaveLength(6)
     expect(ENGINES.np1.faceCounts).toHaveLength(1)
     expect(ENGINES.np15.faceCounts).toHaveLength(2)
   })
 
-  it('says a prompt becomes a picture first on every engine', () => {
+  it('says a prompt becomes a picture first on every engine but N3', () => {
     for (const engine of ['n25', 'np1', 'np15']) expect(needsImageForPrompt(engine)).toBe(true)
+    expect(needsImageForPrompt('n3')).toBe(false)
+  })
+})
+
+describe('Zetta N3', () => {
+  const n3 = (input: GenerateInput) => buildGenerateRequest({ engine: 'n3', ...input })
+  const n3req = (input: GenerateInput) => {
+    const result = n3(input)
+    if (!result.ok) throw new Error(result.problems.map((p) => p.message).join('; '))
+    return result
+  }
+  const n3codes = (input: GenerateInput) => {
+    const result = n3(input)
+    return result.ok ? [] : result.problems.map((p) => p.code)
+  }
+  const views = { front: 'https://cdn.example.com/front.png', left: 'https://cdn.example.com/left.png' }
+
+  it('states its surface', () => {
+    expect(ENGINES.n3.qualities).toEqual(['high', 'ultra'])
+    expect(ENGINES.n3.outputs).toEqual(['textured', 'geometry'])
+    expect(ENGINES.n3.textureQualities).toEqual(['standard', 'detailed', 'extreme'])
+    expect(ENGINES.n3.polygonTypes).toEqual(['triangle'])
+    expect(ENGINES.n3.parts).toBe(true)
+    expect(ENGINES.n3.untexturedLowpoly).toBe(false)
+    expect(ENGINES.n3.inputs).toMatchObject({ prompt: true, barePrompt: true, negativePrompt: true, upscale: true, multiView: true })
+    expect(ENGINES.n25.inputs).toMatchObject({ barePrompt: false, negativePrompt: false, upscale: false })
+    expect(ENGINES.n3.defaults.quality).toBe('high')
+  })
+
+  it('builds the plain image request the Studio sends', () => {
+    expect(n3req({ imageUrl: IMG, pbr: false }).request).toEqual({
+      spec: { generation: { base: 'textured', modifiers: [] } },
+      imageUrl: IMG,
+      faceCount: 1_000_000,
+      textureAlignment: 'geometry',
+      model: 'n3',
+      origin: 'cli',
+    })
+  })
+
+  it('sends a prompt straight to the engine, with no picture and no warning', () => {
+    const result = n3req({ prompt: 'a weathered helmet' })
+    expect(result.request.prompt).toBe('a weathered helmet')
+    expect(result.request).not.toHaveProperty('imageUrl')
+    expect(result.request).not.toHaveProperty('imageFromPrompt')
+    expect(result.warnings).toEqual([])
+  })
+
+  it('bounds the count to 20,000–2,000,000 on High and to 5,000,000 on Ultra', () => {
+    expect(faceCountRange('n3')).toEqual({ min: 20_000, max: 2_000_000 })
+    expect(faceCountRange('n3', 'ultra')).toEqual({ min: 20_000, max: 5_000_000 })
+    expect(n3codes({ imageUrl: IMG, faceCount: 20_000 })).toEqual([])
+    expect(n3codes({ imageUrl: IMG, faceCount: 19_999 })).toEqual(['FACE_COUNT_OUT_OF_RANGE'])
+    expect(n3codes({ imageUrl: IMG, faceCount: 2_000_000 })).toEqual([])
+    expect(n3codes({ imageUrl: IMG, faceCount: 2_000_001 })).toEqual(['FACE_COUNT_OUT_OF_RANGE'])
+    expect(n3codes({ imageUrl: IMG, quality: 'ultra', faceCount: 5_000_000 })).toEqual([])
+    expect(n3codes({ imageUrl: IMG, quality: 'ultra', faceCount: 5_000_001 })).toEqual(['FACE_COUNT_OUT_OF_RANGE'])
+  })
+
+  it('opens each level below its ceiling, as the Studio does, and bills only another count', () => {
+    expect(defaultFaceCount('n3')).toBe(1_000_000)
+    expect(defaultFaceCount('n3', 'ultra')).toBe(2_000_000)
+    const ultra = n3req({ imageUrl: IMG, quality: 'ultra', pbr: false }).request
+    expect(ultra.faceCount).toBe(2_000_000)
+    expect(ultra.spec.generation?.modifiers).toEqual(['detailed_geometry'])
+    const typed = n3req({ imageUrl: IMG, faceCount: 1_000_000, pbr: false }).request
+    expect(typed.spec.generation?.modifiers).toEqual([])
+    const custom = n3req({ imageUrl: IMG, faceCount: 1_500_000, pbr: false }).request
+    expect(custom.spec.generation?.modifiers).toEqual(['custom_face_count'])
+  })
+
+  it('refuses low-poly and quads, pointing at the engines that have them', () => {
+    const lowpoly = n3({ imageUrl: IMG, quality: 'lowpoly' })
+    expect(!lowpoly.ok && lowpoly.problems.map((p) => p.code)).toEqual(['LOWPOLY_NOT_SUPPORTED'])
+    expect(!lowpoly.ok && lowpoly.problems[0]?.message).toMatch(/Zetta N3 does not build low-poly meshes\. Use the Smart engines Zetta Np1 or Np1\.5/)
+    const quads = n3({ imageUrl: IMG, polygonType: 'quad' })
+    expect(!quads.ok && quads.problems.map((p) => p.code)).toEqual(['QUADS_NOT_SUPPORTED'])
+    expect(!quads.ok && quads.problems[0]?.message).toMatch(/Zetta Np1\.5/)
+    expect(n3req({ imageUrl: IMG }).request).not.toHaveProperty('polygonType')
+  })
+
+  it('takes the HD and 8K texture tiers, one at a time', () => {
+    expect(n3req({ imageUrl: IMG, textureQuality: 'detailed' }).request.spec.generation?.modifiers).toEqual(['pbr', 'detailed_texture'])
+    expect(n3req({ imageUrl: IMG, textureQuality: 'extreme' }).request.spec.generation?.modifiers).toEqual(['pbr', 'extreme_texture'])
+    expect(n3req({ imageUrl: IMG, textureQuality: '8k', quality: 'ultra' }).request.spec.generation?.modifiers).toEqual([
+      'pbr',
+      'detailed_geometry',
+      'extreme_texture',
+    ])
+  })
+
+  it('builds a mesh in parts on the geometry-only output', () => {
+    expect(n3req({ imageUrl: IMG, parts: true }).request.spec.generation).toEqual({
+      base: 'geometry_only',
+      modifiers: ['generate_parts'],
+    })
+    expect(n3codes({ imageUrl: IMG, parts: true, output: 'textured' })).toEqual(['PARTS_NEED_GEOMETRY'])
+  })
+
+  it('takes views', () => {
+    const request = n3req({ views }).request
+    expect(request.spec.generation?.modifiers).toEqual(['multi_view', 'pbr'])
+    expect(request.multiViewImages).toHaveLength(2)
+  })
+
+  it('sends a negative prompt with a prompt alone, and refuses it anywhere else', () => {
+    expect(n3req({ prompt: 'a chair', negativePrompt: '  legs  ' }).request.negativePrompt).toBe('legs')
+    expect(n3req({ prompt: 'a chair', negativePrompt: '   ' }).request).not.toHaveProperty('negativePrompt')
+    expect(n3codes({ prompt: 'a chair', negativePrompt: 'x'.repeat(255) })).toEqual([])
+    expect(n3codes({ prompt: 'a chair', negativePrompt: 'x'.repeat(256) })).toEqual(['NEGATIVE_PROMPT_TOO_LONG'])
+    expect(n3codes({ imageUrl: IMG, negativePrompt: 'legs' })).toEqual(['NEGATIVE_PROMPT_NEEDS_PROMPT'])
+    expect(n3codes({ views, negativePrompt: 'legs' })).toEqual(['NEGATIVE_PROMPT_NEEDS_PROMPT'])
+    expect(n3codes({ imageUrl: IMG, prompt: 'a chair', imageFromPrompt: true, negativePrompt: 'legs' })).toEqual([
+      'NEGATIVE_PROMPT_NEEDS_PROMPT',
+    ])
+    for (const engine of ['n25', 'np1', 'np15'] as const) {
+      expect(codes({ engine, prompt: 'a chair', negativePrompt: 'legs' })).toEqual(['NEGATIVE_PROMPT_NOT_SUPPORTED'])
+    }
+  })
+
+  it('upscales a picture or views, and refuses upscale without one or on another engine', () => {
+    expect(n3req({ imageUrl: IMG, upscale: true }).request.upscale).toBe(true)
+    expect(n3req({ views, upscale: true }).request.upscale).toBe(true)
+    expect(n3req({ imageUrl: IMG }).request).not.toHaveProperty('upscale')
+    expect(n3req({ imageUrl: IMG, upscale: false }).request).not.toHaveProperty('upscale')
+    expect(n3codes({ prompt: 'a chair', upscale: true })).toEqual(['UPSCALE_NEEDS_PICTURE'])
+    for (const engine of ['n25', 'np1', 'np15'] as const) {
+      expect(codes({ engine, imageUrl: IMG, upscale: true })).toEqual(['UPSCALE_NOT_SUPPORTED'])
+    }
+  })
+
+  it('takes the free tuning options', () => {
+    expect(n3req({ imageUrl: IMG, autoSize: true, delight: true, textureFast: true, exportUv: false }).request).toMatchObject({
+      autoSize: true,
+      delight: true,
+      textureFast: true,
+      exportUv: false,
+    })
+  })
+})
+
+describe('Zetta N2', () => {
+  const n2 = (input: GenerateInput) => buildGenerateRequest({ engine: 'n2', ...input })
+
+  it('sends a prompt alone straight to the engine, textured or bare, at high or ultra', () => {
+    expect(needsImageForPrompt('n2')).toBe(false)
+    const text = n2({ prompt: 'a ceramic teapot' })
+    expect(text.ok && text.warnings).toEqual([])
+    expect(text.ok && text.request).toMatchObject({ model: 'n2', prompt: 'a ceramic teapot' })
+    expect(text.ok && text.request.spec.generation?.base).toBe('textured')
+    const bare = n2({ imageUrl: IMG, output: 'geometry', quality: 'ultra' })
+    expect(bare.ok && bare.request.spec.generation?.base).toBe('geometry_only')
+    expect(bare.ok && bare.request.spec.generation?.modifiers).toContain('detailed_geometry')
+    const views = n2({ views: { front: IMG, back: IMG, left: IMG, right: IMG } })
+    expect(views.ok && views.request.spec.generation?.modifiers).toContain('multi_view')
+  })
+
+  it('opens at the Studio\'s counts and keeps its ranges', () => {
+    expect(defaultFaceCount('n2', 'high')).toBe(1_000_000)
+    expect(defaultFaceCount('n2', 'ultra')).toBe(2_000_000)
+    expect(faceCountRange('n2', 'high')).toEqual({ min: 1_000, max: 1_500_000 })
+    expect(faceCountRange('n2', 'ultra')).toEqual({ min: 1_000, max: 2_000_000 })
+    const custom = n2({ imageUrl: IMG, faceCount: 300_000 })
+    expect(custom.ok && custom.request.faceCount).toBe(300_000)
+    const tooMany = n2({ imageUrl: IMG, faceCount: 1_800_000 })
+    expect(!tooMany.ok && tooMany.problems.map((p) => p.code)).toEqual(['FACE_COUNT_OUT_OF_RANGE'])
+  })
+
+  it('refuses what it does not do, before anything is charged', () => {
+    const refused = (input: GenerateInput) => {
+      const result = n2(input)
+      return result.ok ? [] : result.problems.map((p) => p.code)
+    }
+    expect(refused({ imageUrl: IMG, quality: 'lowpoly' })).toEqual(['LOWPOLY_NOT_SUPPORTED'])
+    expect(refused({ imageUrl: IMG, polygonType: 'quad' })).toEqual(['QUADS_NOT_SUPPORTED'])
+    expect(refused({ imageUrl: IMG, textureQuality: 'detailed' })).toEqual(['TEXTURE_QUALITY_NOT_SUPPORTED'])
+    expect(refused({ imageUrl: IMG, textureQuality: 'extreme' })).toEqual(['TEXTURE_QUALITY_NOT_SUPPORTED'])
+    expect(refused({ prompt: 'a lamp', negativePrompt: 'text' })).toEqual(['NEGATIVE_PROMPT_NOT_SUPPORTED'])
+    expect(refused({ imageUrl: IMG, upscale: true })).toEqual(['UPSCALE_NOT_SUPPORTED'])
+    const tuning = n2({ imageUrl: IMG, autoSize: true, delight: true, modelSeed: 4 })
+    expect(!tuning.ok && tuning.problems.map((p) => p.code)).toEqual(['TUNING_NOT_SUPPORTED'])
+    expect(!tuning.ok && tuning.problems[0]?.message).toBe('Zetta N2 does not take autoSize, delight, modelSeed. Leave them out, or use Zetta N3, N2.5, Np1 or Np1.5.')
+  })
+
+  it('sends no tuning options at all, and takes the engine\'s own alignment', () => {
+    const plain = n2({ imageUrl: IMG, textureAlignment: 'original_image' })
+    expect(plain.ok).toBe(true)
+    for (const key of ['textureAlignment', 'autoSize', 'autofixImage', 'compressGeometry', 'delight', 'exportUv', 'textureFast', 'modelSeed', 'textureSeed']) {
+      expect(plain.ok && plain.request).not.toHaveProperty(key)
+    }
+    expect(ENGINES.n2.tuning).toBe(false)
+    expect(ENGINES.n2.paidOnly).toBe(false)
   })
 })

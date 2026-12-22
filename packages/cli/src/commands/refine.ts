@@ -1,4 +1,6 @@
 import {
+  ANIMATION_IDS,
+  ANIMATIONS_FOR,
   buildRefineRequest,
   checkEntitlements,
   CONVERT_FORMATS,
@@ -6,6 +8,7 @@ import {
   CONVERT_TEXTURE_FORMATS,
   FBX_PRESETS,
   fileFormat,
+  MAX_ANIMATIONS_PER_RUN,
   fromBase64,
   REFINE_TOOLS,
   RIG_OUT_FORMATS,
@@ -17,7 +20,9 @@ import {
   toBase64,
   UV_ORIENTATIONS,
   ZettaError,
+  type Generation,
   type MeshFormat,
+  type RigType,
   type RefineInput,
   type RefineToolId,
   type TextureViewSlot,
@@ -45,7 +50,9 @@ const common = {
 type CommonInput = SpendFlags & WaitFlags & { source: string; title?: string; tag?: string[]; visibility?: 'public' | 'private'; idempotencyKey?: string; format?: string[] }
 
 interface ResolvedSource {
-  fields: { sourcePostId?: number; sourceFileUrl?: string; sourceFormat?: MeshFormat[] }
+  fields: { sourcePostId?: number; sourceFileUrl?: string; sourceFormat?: MeshFormat[]; sourceQuads?: boolean }
+  /** The library asset, when the source is one. */
+  generation?: Generation
   /** Uploads a local file only once the spend is approved. */
   finish: () => Promise<{ sourcePostId?: number; sourceFileUrl?: string }>
 }
@@ -60,7 +67,12 @@ async function resolveSource(ctx: Context, client: ZettaClient, source: string):
       throw new ZettaError({ code: 'GEN3D_NOT_READY', message: `#${id} is ${generation.status}; it must finish first.`, details: { id }, status: 409 })
     }
     const formats = [...new Set((generation.result?.files ?? []).map((f) => FORMAT_OF[fileFormat(f)]).filter((f): f is MeshFormat => Boolean(f)))]
-    return { fields: { sourcePostId: id, ...(formats.length ? { sourceFormat: formats } : {}) }, finish: async () => ({ sourcePostId: id }) }
+    const quads = generation.polygonType === 'quadrilateral'
+    return {
+      fields: { sourcePostId: id, ...(formats.length ? { sourceFormat: formats } : {}), ...(quads ? { sourceQuads: true } : {}) },
+      generation,
+      finish: async () => ({ sourcePostId: id }),
+    }
   }
   if (isUrl(source)) return { fields: { sourceFileUrl: source }, finish: async () => ({ sourceFileUrl: source }) }
   if (!/\.glb$/i.test(source)) throw usageError('Local models must be .glb files. For OBJ or FBX, pass a URL, or import a GLB with `zetta asset import`.')
@@ -77,10 +89,11 @@ async function runRefine(
   tool: RefineToolId,
   input: CommonInput,
   options: Record<string, unknown>,
-  extra: { prepareOptions?: () => Promise<Record<string, unknown>> } = {},
+  extra: { prepareOptions?: () => Promise<Record<string, unknown>>; checkSource?: (source: ResolvedSource) => void } = {},
 ) {
   const client = await ctx.client()
   const source = await resolveSource(ctx, client, input.source)
+  extra.checkSource?.(source)
   const metadata = {
     ...(input.title ? { title: input.title } : {}),
     ...(input.tag?.length ? { tags: input.tag } : {}),
@@ -98,13 +111,14 @@ async function runRefine(
     what: REFINE_TOOLS[tool].label,
     request: draft.request as unknown as Record<string, unknown>,
     quote: draft.quote,
+    ...(draft.quoteTimes ? { quoteTimes: draft.quoteTimes } : {}),
     flags: input,
     ...(input.format ? { formats: input.format } : {}),
     prepare: async () => {
       const finalSource = await source.finish()
       const finalOptions = extra.prepareOptions ? { ...options, ...(await extra.prepareOptions()) } : options
-      const { sourceFormat } = source.fields
-      const final = buildRefineRequest(tool, { ...finalSource, ...(sourceFormat ? { sourceFormat } : {}), ...metadata, ...finalOptions } as RefineInput)
+      const { sourceFormat, sourceQuads } = source.fields
+      const final = buildRefineRequest(tool, { ...finalSource, ...(sourceFormat ? { sourceFormat } : {}), ...(sourceQuads ? { sourceQuads } : {}), ...metadata, ...finalOptions } as RefineInput)
       if (!final.ok) failOnProblems(final.problems)
       return final.request as unknown as Record<string, unknown>
     },
@@ -186,7 +200,7 @@ export const refineTexture = defineCommand({
     reference: z.string().optional().describe('Reference picture: a file, URL or image:<id>.'),
     view: z.array(z.string()).optional().describe('Reference views as side=picture instead of --reference: front (required), back, left, right.'),
     prompt: z.string().max(2000).optional().describe('Describe the look, e.g. "weathered bronze with green patina".'),
-    tier: z.enum(['standard', 'hd', '8k']).optional().describe('Texture resolution: standard (2K), hd (4K) or 8k. Each has its own price.'),
+    tier: z.enum(['standard', 'hd', '8k']).optional().describe('Texture resolution: standard (2K), hd (4K) or 8k. Each has its own price. Never 8k on a quad mesh (hd is its ceiling).'),
     alignment: z.enum(['image', 'geometry']).optional().describe('Follow the picture (default) or the mesh.'),
     pbr: z.boolean().optional().describe('PBR materials (default on; free on a retexture).'),
     bake: z.boolean().optional().describe('Bake material effects into the base texture (default on).'),
@@ -306,6 +320,7 @@ export const refineRig = defineCommand({
   description: [
     'Not sure which --rig-type? Run `zetta asset rig-check <id>` first; others is for a creature none of the named bodies describe.',
     'A humanoid (biped) can be written in another skeleton naming with --rig-spec: mixamo, unity (Humanoid), unreal (UE5 Mannequin), vrm (VRM 1.0) or actorcore.',
+    'The rigged model comes back as GLB. Animate it next with `zetta refine animate`.',
   ].join('\n'),
   kind: 'spend',
   positionals: [{ name: 'source', required: true }],
@@ -313,11 +328,104 @@ export const refineRig = defineCommand({
     ...common,
     rigType: z.enum(RIG_TYPES).optional().describe(`Body plan: ${RIG_TYPES.join(', ')} (default biped).`),
     rigSpec: z.enum(RIG_SPECS).optional().describe(`Skeleton naming for a biped: ${RIG_SPECS.join(', ')} (default standard).`),
-    rigFormat: z.enum(RIG_OUT_FORMATS).optional().describe('File format of the rigged model (default glb).'),
   }),
-  examples: ['zetta refine rig 1234 --rig-type quadruped --rig-format fbx --yes --out .', 'zetta refine rig 1234 --rig-spec unreal --dry-run'],
+  examples: ['zetta refine rig 1234 --rig-type quadruped --yes --out .', 'zetta refine rig 1234 --rig-spec unreal --dry-run'],
   async run(ctx, input) {
-    return runRefine(ctx, 'rig', input, pick({ rigType: input.rigType, rigSpec: input.rigSpec, rigOutFormat: input.rigFormat }))
+    return runRefine(ctx, 'rig', input, pick({ rigType: input.rigType, rigSpec: input.rigSpec }))
+  },
+  text: renderJob,
+})
+
+/** What each body takes, one line each, for help text and refusals. */
+const BODY_ANIMATIONS = [
+  'humanoid (biped): idle, walk, run, jump, climb, dive, slash, shoot, hurt, fall, turn',
+  'quadruped, hexapod, octopod: walk · serpentine, aquatic: march · avian, others: none yet',
+]
+
+/**
+ * The model must carry an Auto Rig skeleton that takes these animations. The server says the same
+ * before it charges; asking here first spares the quote. An older server that does not report the
+ * rig is left to decide.
+ */
+function checkAnimatable(source: ResolvedSource, animations: readonly string[]): void {
+  const generation = source.generation
+  if (!generation || generation.rig === undefined) return
+  const id = generation.id
+  const rig = generation.rig
+  if (rig === null) {
+    throw new ZettaError({
+      code: 'RIG_REQUIRED',
+      message: `#${id} has no Auto Rig skeleton. Rig it first: zetta refine rig ${id} (then animate the rigged model it makes).`,
+      details: { id },
+      status: 409,
+    })
+  }
+  if (rig.blocked === 'rig_outdated') {
+    throw new ZettaError({
+      code: 'RIG_REQUIRED',
+      message: `#${id} was rigged before the rig engine changed (2026-10-22), and animations need a newer rig. Rig it again: zetta refine rig ${id}.`,
+      details: { id, rig },
+      status: 409,
+    })
+  }
+  const takes = ANIMATIONS_FOR[rig.type as RigType] ?? []
+  if (rig.blocked === 'no_animations' || takes.length === 0) {
+    throw new ZettaError({
+      code: 'ANIMATION_DOES_NOT_FIT',
+      message: `#${id} is rigged as ${rig.type}, a body with no animations yet.`,
+      details: { id, rig },
+      status: 400,
+    })
+  }
+  const unfit = animations.filter((name) => !(takes as readonly string[]).includes(name))
+  if (unfit.length > 0) {
+    throw new ZettaError({
+      code: 'ANIMATION_DOES_NOT_FIT',
+      message: `${unfit.join(', ')} ${unfit.length === 1 ? 'does' : 'do'} not fit #${id}, rigged as ${rig.type}. It takes: ${takes.join(', ')}.`,
+      details: { id, rig, takes },
+      status: 400,
+    })
+  }
+}
+
+export const refineAnimate = defineCommand({
+  path: ['refine', 'animate'],
+  summary: 'Put one to five animations on a model rigged with Auto Rig. Each animation is charged.',
+  description: [
+    'The model must be one rigged with `zetta refine rig` (or an animation of one); the same plans as Auto Rig. What it takes depends on the body it was rigged as:',
+    ...BODY_ANIMATIONS.map((line) => `  ${line}`),
+    'Every clip comes back in one new model. `zetta asset get <id>` shows a model’s rig.',
+  ].join('\n'),
+  kind: 'spend',
+  positionals: [{ name: 'source', required: true }],
+  input: z.object({
+    ...common,
+    source: z.string().describe('The rigged model: an asset id.'),
+    animation: z
+      .array(z.string())
+      .min(1)
+      .describe(`One to ${MAX_ANIMATIONS_PER_RUN} animations (repeat the flag, or separate with commas): ${ANIMATION_IDS.join(', ')}.`),
+    inPlace: z.boolean().optional().describe('Keep the model on the spot: no forward travel in the file.'),
+    fileFormat: z.enum(RIG_OUT_FORMATS).optional().describe('What the animated model comes back as: glb (default) or fbx.'),
+  }),
+  examples: [
+    'zetta refine animate 1234 --animation walk --animation run --yes --out .',
+    'zetta refine animate 1234 --animation idle,walk,jump --in-place --file-format fbx --dry-run',
+  ],
+  async run(ctx, input) {
+    if (!/^\d+$/.test(input.source)) throw usageError('An animation runs on one of your models rigged with Auto Rig: give its asset id.')
+    const animations = [...new Set(input.animation.flatMap((value) => value.split(',')).map((name) => name.trim().toLowerCase()).filter(Boolean))]
+    const unknown = animations.filter((name) => !(ANIMATION_IDS as readonly string[]).includes(name))
+    if (unknown.length > 0) throw usageError(`${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not an animation. Choose from: ${ANIMATION_IDS.join(', ')}.`)
+    if (animations.length === 0) throw usageError('Name at least one --animation, such as walk.')
+    if (animations.length > MAX_ANIMATIONS_PER_RUN) throw usageError(`At most ${MAX_ANIMATIONS_PER_RUN} animations in one run; this asks for ${animations.length}.`)
+    return runRefine(
+      ctx,
+      'animate',
+      input,
+      pick({ animations, animateInPlace: input.inPlace, animationOutFormat: input.fileFormat }),
+      { checkSource: (source) => checkAnimatable(source, animations) },
+    )
   },
   text: renderJob,
 })
@@ -377,4 +485,4 @@ export const refineConvert = defineCommand({
   text: renderJob,
 })
 
-export const refineCommands = [refineRetopo, refineSegment, refineUv, refineTexture, refineRig, refineConvert]
+export const refineCommands = [refineRetopo, refineSegment, refineUv, refineTexture, refineRig, refineAnimate, refineConvert]
