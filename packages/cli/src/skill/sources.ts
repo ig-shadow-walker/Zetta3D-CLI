@@ -15,10 +15,10 @@ export interface SkillReference {
 
 export const SKILL_REFERENCES: SkillReference[] = [
   { file: 'generating.md', doc: 'generating.md', about: 'engines, every generate option and limit, multi-view, splat worlds' },
-  { file: 'refining.md', doc: 'refining.md', about: 'retopology, segmentation, UVs, texturing, rigging, conversion' },
+  { file: 'refining.md', doc: 'refining.md', about: 'retopology, segmentation, UVs, texturing, rigging, animation (which body takes what), conversion' },
   { file: 'pipelines.md', doc: 'pipelines.md', about: 'recipe YAML, every step kind, runs, batches, drafts from a description' },
-  { file: 'library.md', doc: 'library.md', about: 'listing, waiting, downloading, importing, replacing, texture maps, sharing, deleting' },
-  { file: 'images.md', doc: 'images.md', about: 'making, editing and combining pictures; background removal' },
+  { file: 'library.md', doc: 'library.md', about: 'listing, waiting, downloading (outfits of dressed characters too), importing, replacing, texture maps, sharing, deleting' },
+  { file: 'images.md', doc: 'images.md', about: 'making, editing and combining pictures; the picture tools (cut out, select, scene, layers, vector, upscale, reframe); importing your own; background removal' },
   { file: 'account.md', doc: 'authentication.md', about: 'sign-in (browser, API keys), plans, trial codes, billing, usage' },
   { file: 'configuration.md', doc: 'configuration.md', about: 'settings, profiles, automatic downloads, environment variables' },
   { file: 'errors.md', doc: 'troubleshooting.md', about: 'every error code and exit code, and what to do about it' },

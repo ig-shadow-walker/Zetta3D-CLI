@@ -13,6 +13,10 @@ const HINTS: Record<string, string> = {
   PIPELINE_EDIT_NOT_ALLOWED:
     'With an API key, pipelines can be listed, estimated and run, but not created or changed, and a run cannot carry its own graph. Run a saved pipeline by id, or sign in with `zetta auth login` to edit it.',
   API_KEY_LIMIT: 'An account can have 10 API keys. Revoke one you no longer use: `zetta apikey list`, then `zetta apikey revoke <id>`.',
+  SKILL_NOT_FOUND: 'See the skills and sets with `zetta skill search`.',
+  DRESSED_MODEL: 'Find the undressed body with `zetta asset list --kind autoRigging`, animate it, then dress the result on the website.',
+  ADDED_PARTS: 'To animate the character alone, use the rigged model from before the parts were added: `zetta asset list --kind autoRigging`.',
+  RIG_REQUIRED: 'Rig it with `zetta refine rig <id>`, then animate the new model.',
   API_KEY_NOT_FOUND: 'See your keys and their ids with `zetta apikey list`.',
   PLAN_REQUIRED:
     'Free accounts make plain models with Zetta N2 (`zetta generate --engine n2`) from their free credits, and 10 free pictures (`zetta image generate`); everything else needs a plan. See `zetta billing plans` and subscribe with `zetta billing checkout <plan>`, or redeem a trial code with `zetta account redeem <code>`.',

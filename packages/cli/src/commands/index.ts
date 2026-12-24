@@ -10,6 +10,7 @@ import { generateCommands } from './generate'
 import { pipelineCommands } from './pipeline'
 import { refineCommands } from './refine'
 import { runCommands } from './run'
+import { skillCatalogCommands } from './skills-catalog'
 import { splatCommands } from './splat'
 import { upgradeCommand } from './upgrade'
 import { imageCommands } from './image'
@@ -30,7 +31,7 @@ export const GROUPS: GroupInfo[] = [
   { name: 'pipeline', summary: 'Saved multi-step recipes: create, validate, estimate, run, batch.' },
   { name: 'run', summary: 'Pipeline runs: watch, start, pause, retry steps, collect outputs.' },
   { name: 'config', summary: 'Settings and profiles.' },
-  { name: 'skill', summary: 'Install the agent skill that teaches AI tools to use this CLI.' },
+  { name: 'skill', summary: 'The agent skill that teaches AI tools to use this CLI; skills for the Zetta 3D agent in Unity.' },
 ]
 
 export const COMMANDS: AnyCommand[] = [
@@ -50,6 +51,7 @@ export const COMMANDS: AnyCommand[] = [
   ...metaCommands,
   mcpCommand,
   ...integrationCommands,
+  ...skillCatalogCommands,
   upgradeCommand,
 ]
 

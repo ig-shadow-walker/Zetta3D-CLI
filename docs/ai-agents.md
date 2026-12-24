@@ -65,6 +65,23 @@ zetta guide                      # the same guide in the terminal; zetta guide <
 
 Agents that read neither skills folder can still get the guide: `zetta setup agents-md` puts it in `./AGENTS.md`, and `zetta guide` prints it.
 
+## Skills for the Zetta 3D agent in Unity
+
+These are a different thing from the skill above. The [Skills for Agents](https://zetta3d.ai/agent-skills) catalogue holds playbooks for the Zetta 3D agent *inside the Unity Editor*: lighting, effects, game UI, audio, QA and more. Some are grouped in sets. A coding agent running `zetta` doesn't use them itself; it can add them to the user's project.
+
+```bash
+zetta skill search                       # every skill and set (no sign-in needed)
+zetta skill search lighting --host unity # only those with this word, for this app
+zetta skill add unity3d-vfx              # into the Unity project this folder is in
+zetta skill add majid-manzarpour-game-skills --into ~/Games/Racer   # a whole set, into another project
+```
+
+- **Where they go:** `Assets/Zetta3D/Skills/<name>/`, one folder per skill, where the Zetta 3D plugin finds them. Keep them in version control with the game.
+- **What is checked:** every file is fetched and checked before the first is written. Only plain text is allowed (Markdown, text, JSON, YAML), never a script.
+- **Updating:** run `skill add` again. The new version replaces that skill's folder, your own edits to it included, and nothing else is touched.
+- **Signing in:** `skill add` needs the browser sign-in; an API key can't read the files.
+- **Other apps:** Unreal Engine and Blender skills are listed when there are any, but can't be added yet.
+
 ## New versions
 
 Agents learn about new versions in three ways:

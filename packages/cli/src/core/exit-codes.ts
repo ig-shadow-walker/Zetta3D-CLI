@@ -27,6 +27,9 @@ const BY_CODE: Record<string, number> = {
   MODEL_CAPABILITY_UNSUPPORTED: ExitCode.USAGE,
   // An animation the model's body cannot take (a fish cannot run).
   ANIMATION_DOES_NOT_FIT: ExitCode.USAGE,
+  // A rigged model the animations would come back from without its clothes, or the parts added to it.
+  DRESSED_MODEL: ExitCode.USAGE,
+  ADDED_PARTS: ExitCode.USAGE,
   PIPELINE_NOT_RUNNABLE: ExitCode.USAGE,
   RUN_NEEDS_INPUT: ExitCode.USAGE,
   UNKNOWN_PRICE: ExitCode.USAGE,
@@ -62,6 +65,7 @@ const BY_CODE: Record<string, number> = {
   SPEND_NOT_CONFIRMED: ExitCode.CREDITS,
   NOT_FOUND: ExitCode.NOT_FOUND,
   API_KEY_NOT_FOUND: ExitCode.NOT_FOUND,
+  SKILL_NOT_FOUND: ExitCode.NOT_FOUND,
   JOB_LIMIT_REACHED: ExitCode.CONFLICT,
   GEN3D_NOT_READY: ExitCode.CONFLICT,
   // The model has no Auto Rig skeleton an animation can use yet: rig it (again) first.
@@ -71,6 +75,8 @@ const BY_CODE: Record<string, number> = {
   GEN3D_NO_FILES: ExitCode.CONFLICT,
   SUBSCRIPTION_ACTIVE: ExitCode.CONFLICT,
   API_KEY_LIMIT: ExitCode.CONFLICT,
+  // The folder a catalogue skill would go to holds something else.
+  SKILL_FOLDER_TAKEN: ExitCode.CONFLICT,
   AI_ADD_ON_ACTIVE: ExitCode.CONFLICT,
   NO_AI_ADD_ON: ExitCode.CONFLICT,
   SAME_AI_ADD_ON: ExitCode.CONFLICT,

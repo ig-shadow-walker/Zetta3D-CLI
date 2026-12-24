@@ -8,10 +8,12 @@ import {
   type GenerationDetail,
   type Quote,
   type QuoteRequest,
+  type RigBlocked,
   type RigType,
   type ZettaClient,
 } from '@zetta3d/sdk'
-import { resolve } from 'node:path'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, resolve } from 'node:path'
 import type { Context } from './context'
 import { parseDuration } from './define'
 import { usageError } from './errors'
@@ -78,7 +80,7 @@ export interface AssetSummary {
    * The Auto Rig skeleton it carries: its body, why it cannot be animated (null when it can), and the
    * animations `zetta refine animate` puts on it. Null when it has none; absent from an older server.
    */
-  rig?: { type: string; blocked: 'rig_outdated' | 'no_animations' | null; animations: string[] } | null
+  rig?: { type: string; blocked: RigBlocked | null; animations: string[] } | null
   createdAt: string
   updatedAt: string
   shareUrl?: string
@@ -134,7 +136,8 @@ export interface DownloadedFile {
   path: string
   format: string
   bytes: number
-  key: string
+  /** The stored file it came from; null for an outfit, which is not one of the model's own files. */
+  key: string | null
 }
 
 export interface JobOutcome {
@@ -317,7 +320,42 @@ export async function downloadAsset(
     const bytes = await downloadTo(link.url, path, ctx.signal)
     saved.push({ path, format: fileFormat(file), bytes, key: file.key })
   }
+  // `primary` promises one file, and nothing beside it.
+  if (!options.primary) saved.push(...(await downloadOutfit(ctx, client, generation, saved, options.overwrite)))
   return saved
+}
+
+/** The formats an outfit goes with: the ones that keep the skeleton and the garments' names. */
+const OUTFIT_FORMATS = ['glb', 'fbx']
+
+/**
+ * A dressed character's outfit, saved beside its model as `<model>.outfit.json`: how its cloth moves.
+ * The Unity plugin and `z3d zetta import` find it by that name. The model is good without it, so a
+ * problem here is a warning and never fails the download.
+ */
+async function downloadOutfit(ctx: Context, client: ZettaClient, generation: Generation, models: DownloadedFile[], overwrite = false): Promise<DownloadedFile[]> {
+  if (generation.selectedFeature !== 'outfit') return []
+  const stems = [...new Set(models.filter((m) => OUTFIT_FORMATS.includes(m.format)).map((m) => m.path.replace(/\.[^./\\]+$/, '')))]
+  if (!stems.length) return []
+  let text: string
+  try {
+    const config = await client.outfits.byAsset(generation.id)
+    if (!config) return []
+    text = `${JSON.stringify(config, null, 2)}\n`
+  } catch (error) {
+    if (ctx.signal?.aborted) throw error
+    ctx.out.warn(`#${generation.id} is dressed, but its outfit (how the cloth moves) could not be downloaded: ${error instanceof Error ? error.message : String(error)}`)
+    return []
+  }
+  return stems.flatMap((stem) => {
+    const path = `${stem}.outfit.json`
+    if (existsSync(path) && !overwrite) {
+      if (readFileSync(path, 'utf8') !== text) ctx.out.warn(`Kept the ${basename(path)} that was already there. Use --overwrite to replace it.`)
+      return []
+    }
+    writeFileSync(path, text)
+    return [{ path, format: 'outfit', bytes: Buffer.byteLength(text), key: null }]
+  })
 }
 
 export function renderJob(outcome: JobOutcome | DryRunOutcome): string {

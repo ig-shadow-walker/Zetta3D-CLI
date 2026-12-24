@@ -33,6 +33,8 @@ export { Catalog, type QuoteRequest } from './resources/catalog'
 export { Generations, assertSucceeded, fileFormat, isTerminal, selectResultFiles, resultParts, SEGMENTED_FEATURES, type WaitOptions } from './resources/generations'
 export { Images, TEXTURE_MAPS, TEXTURE_MAP_PROMPTS, textureMapResolution, type TextureMapKind } from './resources/images'
 export { Tools } from './resources/tools'
+export { Outfits, isOutfitConfig, type OutfitConfig } from './resources/outfits'
+export { AgentSkills, type AgentSkill, type AgentSkillCatalog, type AgentSkillFiles, type AgentSkillHost, type AgentSkillSet } from './resources/agent-skills'
 export {
   Pipelines,
   Runs,

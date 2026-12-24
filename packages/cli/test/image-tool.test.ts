@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { encodePng } from '@zetta3d/sdk'
@@ -47,6 +47,17 @@ describe('zetta image tool (2026-12-09)', () => {
     expect(toolCall(calls)!.body).toEqual({ tool: 'layers', sourcePostId: 812, names: ['cat', 'lamp'] })
     expect(run.stdout).toContain('layers: Background, Cat, Lamp')
     expect(run.stdout).toContain('counted as 3 pictures')
+  })
+
+  it('saves a vector picture as its preview and an .svg file', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>Hi</text></svg>'
+    const images = [{ base64: PNG, contentType: 'image/png', bytes: 70 }, { base64: Buffer.from(svg).toString('base64'), contentType: 'image/svg+xml', bytes: svg.length }]
+    const { fetch } = fakeFetch([paid, [`POST ${API}/2d/tools`, answer({ tool: 'vector', images, pictures: 5 })]])
+    const dir = mkdtempSync(join(tmpdir(), 'ztool-'))
+    const run = await zetta(['image', 'tool', 'vector', '--description', 'a badge', '--out', dir], { fetch, env })
+    expect(run.code).toBe(0)
+    expect(readdirSync(dir).sort()).toEqual(['vector-900-1.png', 'vector-900-2.svg'])
+    expect(readFileSync(join(dir, 'vector-900-2.svg'), 'utf8')).toBe(svg)
   })
 
   it('makes a sticker from words alone, and refuses a picture-less tool before sending', async () => {

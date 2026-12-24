@@ -45,6 +45,7 @@ zetta asset download 1234 --overwrite              # replace files instead of ad
 How downloads work:
 - **Links:** each download uses a fresh pre-signed link. The CLI fetches it without sending your token.
 - **File names:** files are saved as `<id>-<original name>`.
+- **Dressed characters:** a character dressed on the website also gets `<model>.outfit.json` beside its GLB or FBX: how its cloth moves. Keep the two together: Unity and `z3d zetta import` look for it there. `--primary` saves the model alone.
 - **Statuses:** `pending → queued → processing → saving → success | failed | cancelled`. Failed jobs are refunded automatically, and `zetta asset get` shows why the job failed.
 
 ## Organising and sharing

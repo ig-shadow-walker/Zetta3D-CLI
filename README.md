@@ -164,7 +164,7 @@ zetta generate --image chair.png --dry-run
 zetta generate --image chair.png --max-credits 100 --out ./models
 
 # A model from text
-zetta generate -p "a stylised wooden treasure chest" --quality lowpoly --yes
+zetta generate -p "a stylised wooden treasure chest" --max-credits 100
 
 # Finish it: retopology, a rig, then animations
 zetta refine retopo 1234 --faces 5000 --yes
@@ -183,11 +183,12 @@ The step-by-step walkthrough is in [docs/getting-started.md](docs/getting-starte
 |---|---|---|
 | **Generate** | 3D models from text, one picture, or several views (front, back, sides); parts, quad meshes, detail levels; Gaussian-splat objects and worlds | `generate`, `splat` |
 | **Refine** | Retopology to a polygon budget, segmentation into parts, Smart UV, AI texturing, auto-rigging, animation, format conversion | `refine retopo`, `segment`, `uv`, `texture`, `rig`, `animate`, `convert` |
-| **Pictures** | Generate, edit and combine pictures up to 8K (ready for 3D if you like), import your own, remove backgrounds, make PBR texture maps | `image`, `asset texture-map` |
+| **Pictures** | Generate, edit and combine pictures up to 8K (ready for 3D if you like), import your own, picture tools (cut out, layers, vector, upscale and more), remove backgrounds, make PBR texture maps | `image`, `image tool`, `asset texture-map` |
 | **Pipelines** | Multi-step recipes (picture → model → retopology → rig), the same as in the web editor; validate, price, and run them over a whole folder | `pipeline`, `run` |
 | **Library** | List, search, wait for, download, share, tag, import and delete your models; export to OBJ, FBX or STL locally | `asset` |
 | **Account** | Credits, usage history, plans, checkout, trial codes, API keys, connected apps | `account`, `billing`, `apikey` |
 | **Agents** | The agent skill for Claude Code, Codex and Cursor; an MCP server for apps that can't run commands, such as Claude Desktop | `skill`, `setup`, `mcp` |
+| **Unity skills** | The [Skills for Agents](https://zetta3d.ai/agent-skills) catalogue: playbooks for the Zetta 3D agent in the Unity Editor, added to your project | `skill search`, `skill add` |
 
 Results come back as GLB, FBX, OBJ, STL, USDZ, glTF or PLY. Every command and flag is in [docs/COMMANDS.md](docs/COMMANDS.md).
 

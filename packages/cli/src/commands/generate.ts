@@ -139,7 +139,7 @@ export const generate = defineCommand({
     'zetta generate -p "a ceramic teapot" --engine n2 --yes --wait',
     'zetta generate -p "a low-poly treasure chest" --engine n2.5 --quality lowpoly --dry-run',
     'zetta generate --view front=f.png --view back=b.png --view left=l.png --view right=r.png --yes --wait',
-    'zetta generate -i photo.jpg --remove-bg --engine np1.5 --quads --faces 8000 --texture-quality extreme --max-credits 200 --out .',
+    'zetta generate -i photo.jpg --remove-bg --engine np1.5 --quads --faces 8000 --texture-quality detailed --max-credits 200 --out .',
   ],
   async run(ctx, input) {
     const named = engineId(input.engine ?? ctx.config.file.defaults?.engine)

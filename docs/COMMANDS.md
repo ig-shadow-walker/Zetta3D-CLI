@@ -771,7 +771,7 @@ Put one to five animations on a model rigged with Auto Rig. Each animation is ch
 The model must be one rigged with `zetta refine rig` (or an animation of one); the same plans as Auto Rig. What it takes depends on the body it was rigged as:
     humanoid (biped): idle, walk, run, jump, climb, dive, slash, shoot, hurt, fall, turn
     quadruped, hexapod, octopod: walk · serpentine, aquatic: march · avian, others: none yet
-Every clip comes back in one new model. `zetta asset get <id>` shows a model’s rig.
+Every clip comes back in one new model. `zetta asset get <id>` shows a model’s rig. A dressed character, or one with other models added to it, is animated on the website.
 
 ```
 zetta refine animate <source> [flags]
@@ -966,7 +966,7 @@ zetta asset wait 1234 --out ./models --format glb
 
 Download an asset’s result files.
 
-Without --format, every result file is downloaded. --primary keeps only the best model file (GLB, then FBX, glTF, OBJ).
+Without --format, every result file is downloaded. --primary keeps only the best model file (GLB, then FBX, glTF, OBJ). A dressed character’s outfit (how its cloth moves) is saved beside its GLB or FBX as <model>.outfit.json, except with --primary.
 
 ```
 zetta asset download <id> [flags]
@@ -2121,7 +2121,7 @@ Kind: local only · not an MCP tool
 
 ## skill
 
-Install the agent skill that teaches AI tools to use this CLI.
+The agent skill that teaches AI tools to use this CLI; skills for the Zetta 3D agent in Unity.
 
 ### `zetta skill install`
 
@@ -2201,6 +2201,56 @@ Kind: local only · not an MCP tool
 | `--file` | string | Print this file instead, e.g. references/pipelines.md. |
 | `--list` | boolean | List the skill’s files. |
 
+### `zetta skill search`
+
+List the skills for the Zetta 3D agent inside your engine (Skills for Agents), or search them.
+
+The same catalogue as zetta3d.ai/agent-skills: playbooks for the Zetta 3D agent in the Unity Editor, some grouped in sets. Add one to a Unity project with `zetta skill add`. For the skill that teaches coding agents this CLI, see `zetta skill install`.
+
+```
+zetta skill search [words...] [flags]
+```
+
+Kind: reads only · not an MCP tool
+
+| Argument / flag | Type | Description |
+|---|---|---|
+| `<words>` | string (repeatable) | Words a skill or its set must have, such as vfx. |
+| `--host` | `unity` \| `unreal` \| `blender` | Only skills for this app: unity, unreal or blender. |
+
+Examples:
+
+```bash
+zetta skill search
+zetta skill search lighting --host unity
+```
+
+### `zetta skill add`
+
+Add skills from the catalogue to a Unity project, for the Zetta 3D agent in the Unity Editor.
+
+Names are skills or whole sets, as `zetta skill search` lists them. Each skill goes to Assets/Zetta3D/Skills/<name>/, where the Zetta 3D plugin finds it; run it again to update.
+Files are plain text (Markdown, text, JSON, YAML), checked before anything is written. Only those folders are touched, and an updated skill replaces the copy there, your own edits to it included.
+Needs a browser sign-in (`zetta auth login`): an API key cannot read the files.
+
+```
+zetta skill add <names...> [flags]
+```
+
+Kind: local only · not an MCP tool
+
+| Argument / flag | Type | Description |
+|---|---|---|
+| `<names>` | string (repeatable) | Skill or set names. (**required**) |
+| `--into` | string | The Unity project (default: the one the current folder is in). |
+
+Examples:
+
+```bash
+zetta skill add unity3d-vfx
+zetta skill add majid-manzarpour-game-skills --into ~/Games/Racer
+```
+
 ## Other commands
 
 ### `zetta generate`
@@ -2265,7 +2315,7 @@ zetta generate -p "a carved wooden treasure chest" --negative-prompt "text, logo
 zetta generate -p "a ceramic teapot" --engine n2 --yes --wait
 zetta generate -p "a low-poly treasure chest" --engine n2.5 --quality lowpoly --dry-run
 zetta generate --view front=f.png --view back=b.png --view left=l.png --view right=r.png --yes --wait
-zetta generate -i photo.jpg --remove-bg --engine np1.5 --quads --faces 8000 --texture-quality extreme --max-credits 200 --out .
+zetta generate -i photo.jpg --remove-bg --engine np1.5 --quads --faces 8000 --texture-quality detailed --max-credits 200 --out .
 ```
 
 ### `zetta quote`

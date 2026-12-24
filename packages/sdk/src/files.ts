@@ -148,7 +148,7 @@ export function fromBase64(base64: string): Uint8Array {
 }
 
 export function extensionFor(contentType: string): string {
-  const map: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'model/gltf-binary': 'glb' }
+  const map: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'model/gltf-binary': 'glb' }
   return map[contentType] ?? contentType.split('/').pop() ?? 'bin'
 }
 

@@ -1,9 +1,11 @@
+import { AgentSkills } from './resources/agent-skills'
 import { ApiKeys } from './resources/api-keys'
 import { Auth } from './resources/auth'
 import { Billing } from './resources/billing'
 import { Catalog } from './resources/catalog'
 import { Generations } from './resources/generations'
 import { Images } from './resources/images'
+import { Outfits } from './resources/outfits'
 import { Pipelines, Runs } from './resources/pipelines'
 import { Tools } from './resources/tools'
 import { Trials } from './resources/trials'
@@ -33,6 +35,8 @@ export class ZettaClient {
   readonly tools: Tools
   readonly pipelines: Pipelines
   readonly runs: Runs
+  readonly outfits: Outfits
+  readonly agentSkills: AgentSkills
 
   constructor(options: ZettaClientOptions = {}) {
     this.transport = new Transport(options)
@@ -49,5 +53,7 @@ export class ZettaClient {
     this.tools = new Tools(this.transport)
     this.pipelines = new Pipelines(this.transport)
     this.runs = new Runs(this.transport, sleep)
+    this.outfits = new Outfits(this.transport)
+    this.agentSkills = new AgentSkills(this.transport)
   }
 }

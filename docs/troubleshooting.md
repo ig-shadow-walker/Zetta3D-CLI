@@ -27,6 +27,8 @@ Every error names a code, and most give a hint with the next command to run. As 
 | `PIPELINE_NOT_RUNNABLE` | The recipe has problems | `zetta pipeline validate <recipe>` |
 | `RUN_NEEDS_INPUT` | A run needs a per-run input (for example a texture prompt) | `--draft`, then `zetta run set-input` |
 | `MODEL_CAPABILITY_UNSUPPORTED` | That engine can't do that option | Pick another engine |
+| `ANIMATION_DOES_NOT_FIT` | The body the model was rigged as can't take that animation | `zetta asset get <id>` lists what it takes |
+| `DRESSED_MODEL`, `ADDED_PARTS` | The rigged model is dressed, or has other models added to it, and the animations would come back without them | Animate the body before dressing it, or animate it on the website |
 | `IMAGE_GEN_REJECTED` | The image engine turned the request down | Rephrase the prompt or use another picture, then try again |
 | `API_KEY_NAME_REQUIRED`, `API_KEY_NAME_TOO_LONG` | An API key needs a name of at most 60 characters | `zetta apikey create <name>` |
 | `UNKNOWN_PRICE` | There is no such plan, pack or price to buy | `zetta billing plans` |
@@ -75,6 +77,9 @@ The browser doesn't come back to the terminal?
 |---|---|---|
 | 6 | `NOT_FOUND` | Wrong id, or it belongs to another account |
 | 6 | `API_KEY_NOT_FOUND` | No such API key. `zetta apikey list` shows your keys and their ids |
+| 6 | `SKILL_NOT_FOUND` | No Unity skill or set has that name. `zetta skill search` lists them |
+| 7 | `RIG_REQUIRED` | The model has no Auto Rig skeleton, or one from before 22 October 2026. `zetta refine rig <id>`, then animate the new model |
+| 7 | `SKILL_FOLDER_TAKEN` | The project already has something else in that skill's folder. Move it away, then add the skill again |
 | 7 | `JOB_LIMIT_REACHED` | Your plan's concurrent-job limit. Wait for a job: `zetta asset wait <id>` |
 | 7 | `GEN3D_NOT_READY` | The source asset is still processing. Wait for it first |
 | 7 | `SUBSCRIPTION_ACTIVE` | Cancel the subscription and any Agent plan before deleting the account: `zetta billing portal`. Check both with `zetta billing subscription` |

@@ -84,6 +84,7 @@ Some details:
 | Pipelines: `pipeline list`, `get`, `estimate`, `run`, `batch`, and run control (`run …`) | Deleting the account |
 | Subscription and usage: `billing subscription`, `account usage` | Creating or changing pipelines: `pipeline create`, `update`, `duplicate`, `delete`, `draft` |
 | | Splats and worlds (`splat …`), and video uploads |
+| | Adding catalogue skills to a Unity project: `skill add` (`skill search` needs no sign-in) |
 
 What happens with a key:
 - **Commands that need a browser sign-in** fail at once, before any request, with `API_KEY_NOT_ALLOWED` (exit code 3). Run `zetta auth login`, and unset `ZETTA_API_KEY`.

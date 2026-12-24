@@ -66,6 +66,8 @@ A layer split comes back as several pictures of one image id; `image:<id>/<n>` (
 another tool. Tools count in pictures as on zetta3d.ai: 1 each (2 at 4K, 10 at 8K), 1 per layer, 5 for a vector picture,
 1 / 3 / 10 to upscale to 2K / 4K / 8K. Free accounts spend their 10 free pictures; 4K and 8K need a plan.
 
+`vector` saves two files: a PNG preview, and the picture itself as an `.svg` with its layers and editable text.
+
 ## Remove a background
 
 ```bash

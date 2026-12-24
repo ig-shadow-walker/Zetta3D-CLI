@@ -63,6 +63,20 @@ describe('zetta refine animate', () => {
     expect(avian.code).toBe(2)
   })
 
+  it('refuses a dressed character, and one with other models added, before any quote (exit 2)', async () => {
+    const dressed = api({ ...biped, selectedFeature: 'outfit' })
+    const run = await zetta(['refine', 'animate', '7', '--animation', 'walk', '--dry-run'], { fetch: dressed.fetch, env })
+    expect(run.code).toBe(2)
+    expect(run.errorJson().error).toMatchObject({ code: 'DRESSED_MODEL', message: expect.stringContaining('without its clothes') })
+    const armed = api({ selectedFeature: 'upload', rig: { type: 'biped', blocked: 'added_parts' } })
+    const other = await zetta(['refine', 'animate', '7', '--animation', 'walk', '--dry-run'], { fetch: armed.fetch, env })
+    expect(other.code).toBe(2)
+    expect(other.errorJson().error).toMatchObject({ code: 'ADDED_PARTS', message: expect.stringContaining('on the website') })
+    for (const calls of [dressed.calls, armed.calls]) expect(calls.some((c) => c.url.endsWith('/3d/quote'))).toBe(false)
+    const shown = await zetta(['asset', 'get', '7', '--output', 'text'], { fetch: api({ rig: { type: 'biped', blocked: 'added_parts' } }).fetch, env })
+    expect(shown.stdout).toContain('rig:      biped · other models were added to it: animate it on the website')
+  })
+
   it('leaves the check to the server when it does not say what the rig is', async () => {
     const { fetch } = api({})
     const run = await zetta(['refine', 'animate', '7', '--animation', 'march', '--dry-run'], { fetch, env })

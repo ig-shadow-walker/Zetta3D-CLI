@@ -95,7 +95,7 @@ zetta refine rig 1234 --rig-spec unreal --dry-run
 
 ## Animation: `zetta refine animate`
 
-Puts ready-made animations on a model rigged with `zetta refine rig`, as the website's 3D Animation tab does. The source must be a library asset id (not a file or URL) of an Auto Rig model; dressed and outfit models are not taken.
+Puts ready-made animations on a model rigged with `zetta refine rig`, as the website's 3D Animation tab does. The source must be a library asset id (not a file or URL) of an Auto Rig model.
 
 | Flag | What it does |
 |---|---|
@@ -113,6 +113,10 @@ Which animations fit depends on the body the model was rigged as:
 | `avian`, `others` | none yet |
 
 `zetta asset get <id>` shows the model's rig and what it can be animated with. A model rigged before 22 October 2026 has to be rigged again first. Each animation is charged on its own, so three animations cost three times one; `--dry-run` shows the total.
+
+Two kinds of rigged model are refused before anything is charged, because the animations would come back without part of them:
+- **A dressed character** (`DRESSED_MODEL`): animate the body first, then dress it on the website.
+- **A character with other models added to it**, such as a sword in its hand (`ADDED_PARTS`): animate it on the website.
 
 ```bash
 zetta asset get 1234

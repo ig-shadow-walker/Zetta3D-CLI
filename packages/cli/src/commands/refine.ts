@@ -352,6 +352,14 @@ function checkAnimatable(source: ResolvedSource, animations: readonly string[]):
   if (!generation || generation.rig === undefined) return
   const id = generation.id
   const rig = generation.rig
+  if (generation.selectedFeature === 'outfit') {
+    throw new ZettaError({
+      code: 'DRESSED_MODEL',
+      message: `#${id} is dressed, and the animations would come back without its clothes. Animate the body first, then dress it on the website.`,
+      details: { id },
+      status: 400,
+    })
+  }
   if (rig === null) {
     throw new ZettaError({
       code: 'RIG_REQUIRED',
@@ -366,6 +374,14 @@ function checkAnimatable(source: ResolvedSource, animations: readonly string[]):
       message: `#${id} was rigged before the rig engine changed (2026-10-22), and animations need a newer rig. Rig it again: zetta refine rig ${id}.`,
       details: { id, rig },
       status: 409,
+    })
+  }
+  if (rig.blocked === 'added_parts') {
+    throw new ZettaError({
+      code: 'ADDED_PARTS',
+      message: `Other models were added to #${id}, and the animations would come back without them. Animate it on the website.`,
+      details: { id, rig },
+      status: 400,
     })
   }
   const takes = ANIMATIONS_FOR[rig.type as RigType] ?? []
@@ -394,7 +410,7 @@ export const refineAnimate = defineCommand({
   description: [
     'The model must be one rigged with `zetta refine rig` (or an animation of one); the same plans as Auto Rig. What it takes depends on the body it was rigged as:',
     ...BODY_ANIMATIONS.map((line) => `  ${line}`),
-    'Every clip comes back in one new model. `zetta asset get <id>` shows a model’s rig.',
+    'Every clip comes back in one new model. `zetta asset get <id>` shows a model’s rig. A dressed character, or one with other models added to it, is animated on the website.',
   ].join('\n'),
   kind: 'spend',
   positionals: [{ name: 'source', required: true }],

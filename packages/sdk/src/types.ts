@@ -167,6 +167,13 @@ export interface GenerationResult {
   thumbnail?: { key: string; url: string }
 }
 
+/**
+ * Why a rigged model cannot be animated. `rig_outdated`: rigged before 2026-10-22, rig it again.
+ * `no_animations`: a body with none yet. `added_parts`: other models were added to it (a sword in its
+ * hand), and the animations would come back without them.
+ */
+export type RigBlocked = 'rig_outdated' | 'no_animations' | 'added_parts'
+
 export interface Generation {
   id: number
   status: GenerationStatus
@@ -185,10 +192,9 @@ export interface Generation {
   polygonType: string | null
   /**
    * The Auto Rig skeleton it carries, if any: the body it was fitted for, and why it cannot be
-   * animated (`rig_outdated`: rigged before 2026-10-22, rig it again; `no_animations`: a body with
-   * none yet). Null on a model with no Auto Rig skeleton. Older servers leave it out.
+   * animated. Null on a model with no Auto Rig skeleton. Older servers leave it out.
    */
-  rig?: { type: string; blocked: 'rig_outdated' | 'no_animations' | null } | null
+  rig?: { type: string; blocked: RigBlocked | null } | null
   result: GenerationResult | null
   errorMessage: string | null
   createdAt: string

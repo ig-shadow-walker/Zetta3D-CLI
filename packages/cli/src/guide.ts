@@ -85,14 +85,20 @@ current folder: add \`--no-wait\` to return at once, and \`--no-download\` to \`
     zetta refine texture 123 --prompt "weathered bronze" --tier hd --max-credits 80
     # Free local export (obj, fbx or stl)
     zetta asset export 123 --format fbx --out ./out
-    # Pictures
+    # Pictures. An exact job is a picture tool, not \`image edit\`: see \`zetta image tool --help\`
     zetta image generate -p "a brass desk lamp, studio light" --for-3d --out ./refs
+    zetta image import ./sketch.png               # your own picture into the library (free) → image:<id>
+    zetta image tool cutout image:812 --target "the red car" --out ./refs
+    zetta image tool upscale ./texture.png --size 4K --out ./refs
     # Many inputs at once: a pipeline batch (see \`zetta pipeline schema\` for the YAML format)
     zetta pipeline draft "photo to rigged game character" --output text > recipe.yaml   # or write it
     zetta pipeline create --file recipe.yaml
     zetta pipeline estimate <id>
     zetta pipeline batch <id> ./photos/*.jpg --max-credits 2000
     zetta run wait <runId> --timeout 90s ; zetta run outputs <runId> --out ./out
+
+An animation needs a model rigged with \`refine rig\`; \`asset get\` says which animations its body takes.
+A dressed character, or one with other models added to it, is animated on the website.
 
 ## Library
 
@@ -102,6 +108,13 @@ current folder: add \`--no-wait\` to return at once, and \`--no-download\` to \`
     zetta asset import chair.obj chair.mtl textures/      # any common 3D format, zipped for you
     zetta asset replace 123 edited.glb --yes              # save a model back over an asset
     zetta asset texture-map 123 --map normal --map roughness --out ./maps
+
+## Skills for the Zetta 3D agent in Unity
+
+Playbooks for the agent inside the Unity Editor, not for you. Add them to the user's project when they ask:
+
+    zetta skill search vfx                        # the catalogue (skills and sets)
+    zetta skill add unity3d-vfx --into ./MyGame   # into Assets/Zetta3D/Skills; needs a browser sign-in
 
 ## MCP
 
@@ -113,7 +126,7 @@ as Claude Desktop (\`zetta setup claude-desktop\`).
 export const SKILL_NAME = 'zetta3d'
 
 export const SKILL_DESCRIPTION =
-  'Make, change and manage 3D models with the Zetta 3D CLI (zetta) — text or pictures to 3D, retopology, segmentation, UVs, texturing, rigging, animation, format conversion, pictures and PBR texture maps, Gaussian-splat worlds, multi-step pipelines and batches, and the Zetta 3D library, credits, plan and API keys. Use when the user wants a 3D asset made, edited, downloaded, imported or exported, mentions Zetta 3D or zetta, or asks about their Zetta 3D account.'
+  'Make, change and manage 3D models with the Zetta 3D CLI (zetta) — text or pictures to 3D, retopology, segmentation, UVs, texturing, rigging, animation, format conversion, pictures (generate, edit, cut out, upscale, vector, layers) and PBR texture maps, Gaussian-splat worlds, multi-step pipelines and batches, and the Zetta 3D library, credits, plan and API keys. Use when the user wants a 3D asset made, edited, downloaded, imported or exported, mentions Zetta 3D or zetta, or asks about their Zetta 3D account.'
 
 const COMPATIBILITY = 'Needs the zetta command-line tool (curl -fsSL https://github.com/ig-shadow-walker/Zetta3D-CLI/releases/latest/download/install.sh | sh, which also installs this skill).'
 

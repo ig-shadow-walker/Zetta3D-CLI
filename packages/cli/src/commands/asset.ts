@@ -65,6 +65,7 @@ const assetId = z.number().int().positive().describe('The asset id (shown by `ze
 /** One line about a model's Auto Rig skeleton: its body, and what `refine animate` can put on it. */
 function rigLine(rig: NonNullable<AssetSummary['rig']>): string {
   if (rig.blocked === 'rig_outdated') return `${rig.type} · rigged before 2026-10-22: rig it again to animate it`
+  if (rig.blocked === 'added_parts') return `${rig.type} · other models were added to it: animate it on the website`
   if (rig.blocked === 'no_animations' || rig.animations.length === 0) return `${rig.type} · no animations for this body yet`
   return `${rig.type} · animate with: ${rig.animations.join(', ')}`
 }
@@ -200,7 +201,8 @@ export const assetWait = defineCommand({
 export const assetDownload = defineCommand({
   path: ['asset', 'download'],
   summary: 'Download an asset’s result files.',
-  description: 'Without --format, every result file is downloaded. --primary keeps only the best model file (GLB, then FBX, glTF, OBJ).',
+  description:
+    'Without --format, every result file is downloaded. --primary keeps only the best model file (GLB, then FBX, glTF, OBJ). A dressed character’s outfit (how its cloth moves) is saved beside its GLB or FBX as <model>.outfit.json, except with --primary.',
   kind: 'read',
   positionals: [{ name: 'id', required: true }],
   input: z.object({
