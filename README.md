@@ -188,7 +188,7 @@ The step-by-step walkthrough is in [docs/getting-started.md](docs/getting-starte
 | **Library** | List, search, wait for, download, share, tag, import and delete your models; export to OBJ, FBX or STL locally | `asset` |
 | **Account** | Credits, usage history, plans, checkout, trial codes, API keys, connected apps | `account`, `billing`, `apikey` |
 | **Agents** | The agent skill for Claude Code, Codex and Cursor; an MCP server for apps that can't run commands, such as Claude Desktop | `skill`, `setup`, `mcp` |
-| **Unity skills** | The [Skills for Agents](https://zetta3d.ai/agent-skills) catalogue: playbooks for the Zetta 3D agent in the Unity Editor, added to your project | `skill search`, `skill add` |
+| **Game skills** | The [Skills for Agents](https://zetta3d.ai/agent-skills) catalogue: playbooks for making Unity, Z3D Engine and three.js games. Unity ones are added to your project; the others come with the command that adds them | `skill search`, `skill add` |
 
 Results come back as GLB, FBX, OBJ, STL, USDZ, glTF or PLY. Every command and flag is in [docs/COMMANDS.md](docs/COMMANDS.md).
 

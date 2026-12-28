@@ -51,17 +51,18 @@ const PLACEHOLDER = 'https://placeholder.invalid/picture.png'
  * free account cannot do), PLAN_CAPABILITY_REQUIRED (the plan lacks a feature) or BUILD_PROBLEMS
  * (options that conflict).
  */
-export function failOnProblems(problems: Problem[], what = 'These options do not work together'): never {
+/** `hint` takes the place of the code's own next step, when there is a better one. */
+export function failOnProblems(problems: Problem[], what = 'These options do not work together', hint?: string): never {
   const planRequired = problems.find((p) => p.code === 'PLAN_REQUIRED')
   if (planRequired) {
-    throw new ZettaError({ code: 'PLAN_REQUIRED', message: planRequired.message || PLAN_REQUIRED_MESSAGE, status: 403, details: { problems } })
+    throw new ZettaError({ code: 'PLAN_REQUIRED', message: planRequired.message || PLAN_REQUIRED_MESSAGE, status: 403, details: { problems, ...(hint ? { hint } : {}) } })
   }
   const planGate = problems.some((p) => p.code.endsWith('_NOT_AVAILABLE') || p.code === 'PLAN_CAPABILITY_REQUIRED')
   throw new ZettaError({
     code: planGate ? 'PLAN_CAPABILITY_REQUIRED' : 'BUILD_PROBLEMS',
     message: `${what}: ${problems.map((p) => p.message).join(' ')}`,
     ...(planGate ? { status: 403 } : {}),
-    details: { problems },
+    details: { problems, ...(planGate && hint ? { hint } : {}) },
   })
 }
 

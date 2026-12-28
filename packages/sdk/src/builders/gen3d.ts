@@ -1028,7 +1028,7 @@ export function checkEntitlements(request: CreateGenerationRequest, ent: ThreeDE
     problems.push(
       problem(
         'TOOLS_NOT_AVAILABLE',
-        'Retopology, segmentation, texturing, rigging, animation and format conversion are available on paid plans. Your plan generates models from text and images.',
+        'Zetta R1, Smart UV, segmentation, texturing, rigging, animation and format conversion are available on paid plans. Your plan generates models from text and images.',
         'tool',
       ),
     )

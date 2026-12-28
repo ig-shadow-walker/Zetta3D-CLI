@@ -17,8 +17,28 @@ const catalog = {
 const files = (name: string, version = '1.0.0', extra: Array<{ path: string; content: string }> = []) => ({
   skill: { ...entry(name, { version }), files: [{ path: 'SKILL.md', content: `# ${name} ${version}\r\n` }, { path: 'skill.json', content: JSON.stringify({ name, version }) }, ...extra] },
 })
-function api(skills: Record<string, unknown> = {}) {
-  return fakeFetch([[`GET ${API}/agent-skills/catalog`, { json: catalog }], ...Object.entries(skills).map(([name, json]) => [`GET ${API}/unityAgent/skills/catalog/${name}`, { json }] as [string, { json: unknown }])])
+/** The repository's two folders for z3d, one skill in both, and a skill for any three.js game. */
+const games = {
+  skills: [
+    ...catalog.skills,
+    entry('z3d-physics', { host: 'z3d', set: 'z3d-engine' }),
+    entry('z3d-prop', { host: 'z3d', set: 'z3d-art' }),
+    entry('z3d-prop', { host: 'threejs', set: 'z3d-art' }),
+    entry('z3d-cloth', { host: 'threejs', set: 'z3d-threejs-engine' }),
+    entry('threejs-vfx', { host: 'threejs', set: 'nature' }),
+  ],
+  sets: [
+    ...catalog.sets,
+    { ...entry('nature', { host: 'threejs' }), skills: ['threejs-vfx'] },
+    { ...entry('z3d-art', { host: 'threejs' }), skills: ['z3d-prop'] },
+    { ...entry('z3d-threejs-engine', { host: 'threejs' }), skills: ['z3d-cloth'] },
+    { ...entry('z3d-engine', { host: 'z3d' }), skills: ['z3d-physics'] },
+    { ...entry('z3d-art', { host: 'z3d' }), skills: ['z3d-prop'] },
+  ],
+}
+const THREE = 'npx skills add https://github.com/ig-shadow-walker/agentSkils/tree/main/threejs'
+function api(skills: Record<string, unknown> = {}, all: object = catalog) {
+  return fakeFetch([[`GET ${API}/agent-skills/catalog`, { json: all }], ...Object.entries(skills).map(([name, json]) => [`GET ${API}/unityAgent/skills/catalog/${name}`, { json }] as [string, { json: unknown }])])
 }
 function unityProject(): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'zu-')))
@@ -33,7 +53,8 @@ describe('zetta skill search', () => {
     const { fetch, calls } = api()
     const run = await zetta(['skill', 'search'], { fetch })
     expect(run.code).toBe(0)
-    expect(run.json()).toEqual(catalog)
+    const added = (one: { name: string; host: string }) => ({ ...one, add: one.host === 'unity' ? `zetta skill add ${one.name}` : null })
+    expect(run.json()).toEqual({ skills: catalog.skills.map(added), sets: catalog.sets.map(added) })
     expect(calls[0]!.headers.authorization).toBeUndefined()
   })
 
@@ -43,6 +64,24 @@ describe('zetta skill search', () => {
     expect(await names('about', 'menus')).toEqual(['menus'])
     expect(await names('--host', 'blender')).toEqual(['sculpt'])
     expect(await names('nothing')).toEqual([])
+  })
+
+  it('shows the z3d and three.js skills as the website does, each once, with the command that adds it', async () => {
+    const search = async (...args: string[]) => (await zetta(['skill', 'search', ...args], { fetch: api({}, games).fetch })).json()
+    const adds = (list: Array<{ name: string; add: string | null }>) => list.map((one) => [one.name, one.add])
+    const z3d = await search('--host', 'z3d')
+    expect(adds(z3d.skills)).toEqual([['z3d-physics', null], ['z3d-prop', 'z3d skills add z3d-prop'], ['z3d-cloth', null]])
+    expect(adds(z3d.sets)).toEqual([['z3d-engine', null], ['z3d-art', 'z3d skills add z3d-art'], ['z3d-threejs-engine', null]])
+    const three = await search('--host', 'threejs')
+    expect(adds(three.skills)).toEqual([['threejs-vfx', `${THREE}/nature/threejs-vfx`]])
+    expect(adds(three.sets)).toEqual([['nature', `${THREE}/nature`]])
+  })
+
+  it('prints every kind of skill, not only the ones it can add', async () => {
+    const run = await zetta(['skill', 'search', '--output', 'text'], { fetch: api({}, games).fetch })
+    for (const part of ['Unity. Add one', 'Z3D Engine. Add one', 'three.js. For any', 'Set z3d-engine · Z3D-ENGINE (by A) · in every z3d game already', `      ${THREE}/nature\n`, 'threejs-vfx · v1.0.0', 'sculpt · v1.0.0']) {
+      expect(run.stdout, part).toContain(part)
+    }
   })
 })
 
@@ -85,6 +124,19 @@ describe('zetta skill add', () => {
     const run = await zetta(['skill', 'add', 'menus', '--into', project], { fetch: api({ menus: files('menus') }).fetch, env })
     expect(run.code).toBe(7)
     expect(readdirSync(folder(project, 'menus'))).toEqual(['notes.txt'])
+  })
+
+  it('gives the command for a skill it does not add itself', async () => {
+    const project = unityProject()
+    const refused = async (name: string) => {
+      const run = await zetta(['skill', 'add', name, '--into', project], { fetch: api({}, games).fetch, env })
+      expect(run.code).toBe(2)
+      return run.errorJson().error.message
+    }
+    expect(await refused('z3d-prop')).toContain('run: z3d skills add z3d-prop')
+    expect(await refused('threejs-vfx')).toContain(`run: ${THREE}/nature/threejs-vfx`)
+    expect(await refused('z3d-physics')).toContain('comes with z3d')
+    expect(await refused('sculpt')).toContain("can't be added yet")
   })
 
   it('says what is wrong: no project, an unknown name, another app, an API key', async () => {

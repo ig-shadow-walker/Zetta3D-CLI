@@ -143,6 +143,26 @@ describe('zetta refine', () => {
     expect(run.errorJson().error.code).toBe('GEN3D_NOT_READY')
   })
 
+  it('sends an account whose plan stops retopology or UVs to the free engines on the website', async () => {
+    const refused = async (tool: string, limits: object) => {
+      const { fetch, calls } = fakeFetch([
+        [`GET ${API}/3d/generations/7`, { json: { generation: generation(7, 'success'), queuePosition: null } }],
+        [`GET ${API}/3d/entitlements`, { json: { plan: 'free', entitlements: { ...entitlements.entitlements, ...limits } } }],
+      ])
+      const run = await zetta(['refine', tool, '7', '--yes'], { fetch, env: { ZETTA_TEST_SIGN_IN: tokenFor() } })
+      expect(run.code).toBe(4)
+      expect(calls.some((c) => c.method === 'POST')).toBe(false)
+      return run.errorJson().error
+    }
+    const free = { allowsPostProcess: false, allowsPrivateGenerations: false }
+    const retopo = await refused('retopo', free)
+    expect(retopo.code).toBe('PLAN_REQUIRED')
+    expect(retopo.hint).toContain('free on every plan with Zetta R1 Flash, which runs in the browser: https://zetta3d.ai/3d-studio?tool=retopologize.')
+    expect((await refused('uv', { allowsPostProcess: false })).hint).toContain('Smart UV Flash, which runs in the browser: https://zetta3d.ai/3d-studio?tool=smart-uv.')
+    // Nothing free to send them to: the usual next step.
+    expect((await refused('segment', free)).hint).toContain('Free accounts make plain models')
+  })
+
   it('refuses local OBJ/FBX files (the relay takes GLB)', async () => {
     const run = await zetta(['refine', 'retopo', './model.obj', '--yes'], { env: { ZETTA_TEST_SIGN_IN: tokenFor() } })
     expect(run.code).toBe(2)

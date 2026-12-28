@@ -83,6 +83,15 @@ async function resolveSource(ctx: Context, client: ZettaClient, source: string):
   }
 }
 
+/**
+ * What the website's 3D Studio does on the visitor's own computer, free on every plan. There is no job
+ * for it here, so an account whose plan stops these two tools is told where the free ones are.
+ */
+const FREE_IN_BROWSER: Partial<Record<RefineToolId, { engine: string; path: string }>> = {
+  retopo: { engine: 'Zetta R1 Flash', path: '/3d-studio?tool=retopologize' },
+  uv: { engine: 'Smart UV Flash', path: '/3d-studio?tool=smart-uv' },
+}
+
 /** Shared path of every finishing tool: resolve → validate → plan check → quote → spend → submit. */
 async function runRefine(
   ctx: Context,
@@ -104,7 +113,11 @@ async function runRefine(
   const limits = await planLimits(client)
   if (limits) {
     const problems = checkEntitlements(draft.request, limits)
-    if (problems.length) failOnProblems(problems, 'Your plan does not allow this')
+    if (problems.length) {
+      const free = FREE_IN_BROWSER[tool]
+      const hint = free && `${REFINE_TOOLS[tool].label} is free on every plan with ${free.engine}, which runs in the browser: ${ctx.profile.siteUrl}${free.path}. To run it from here, see \`zetta billing plans\`, or redeem a trial code with \`zetta account redeem <code>\`.`
+      failOnProblems(problems, 'Your plan does not allow this', hint)
+    }
   }
   for (const warning of draft.warnings) ctx.out.warn(warning)
   return runPaidJob(ctx, client, {

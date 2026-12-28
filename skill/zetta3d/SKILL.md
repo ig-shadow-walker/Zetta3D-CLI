@@ -115,12 +115,26 @@ A dressed character, or one with other models added to it, is animated on the we
     zetta asset replace 123 edited.glb --yes              # save a model back over an asset
     zetta asset texture-map 123 --map normal --map roughness --out ./maps
 
-## Skills for the Zetta 3D agent in Unity
+## Only on the website
 
-Playbooks for the agent inside the Unity Editor, not for you. Add them to the user's project when they ask:
+No command does these. When the user wants one, send them to https://zetta3d.ai:
 
-    zetta skill search vfx                        # the catalogue (skills and sets)
-    zetta skill add unity3d-vfx --into ./MyGame   # into Assets/Zetta3D/Skills; needs a browser sign-in
+- Free on every plan, in the browser: retopology with Zetta R1 Flash (/3d-studio?tool=retopologize), UVs with
+  Smart UV Flash (/3d-studio?tool=smart-uv), and Watertight, which closes the gaps in a solid object
+  (/3d-studio?tool=watertight). `refine retopo` and `refine uv` run Zetta R1 and Smart UV, which need a paid plan.
+- Sculpt 3D (/sculpt), dressing a character and its cloth (/3d-studio?tool=outfit), editing an animation
+  (/3d-studio?tool=animation), and the Agent 3D chat (/agent-3d).
+
+What they save lands in the same library: `zetta asset list` shows it, and `refine` and `asset download` take it.
+
+## Skills for making games
+
+Playbooks from zetta3d.ai/agent-skills, for the agent inside the Unity Editor or for a coding agent making a
+Z3D Engine or three.js game. Add them to the user's project when they ask. Each result has the command in `add`:
+
+    zetta skill search vfx                        # the catalogue (skills and sets); --host unity, z3d or threejs
+    zetta skill add unity3d-vfx --into ./MyGame   # Unity: into Assets/Zetta3D/Skills; needs a browser sign-in
+    z3d skills add <name>                         # Z3D Engine: in the game's folder
 
 ## MCP
 

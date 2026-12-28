@@ -142,6 +142,8 @@ A free account can do two things, as on the website:
 - **Zetta N2 models** from its free credits: plain generations from text, a picture or views, at high or ultra, textured or not. `zetta generate` uses `--engine n2` on a free account. See [Free accounts](generating.md#free-accounts).
 - **10 free pictures** in all (generate, edit and compose), on `flash` at 1K. See [Images](images.md).
 
+On the website, Zetta R1 Flash (retopology), Smart UV Flash and Watertight are free too: they run in the browser. See [Refining](refining.md).
+
 Everything else that spends needs a plan: the other engines, finishing tools, splats, more pictures, 2K, 4K and 8K pictures, AI texture maps, AI tags and rig checks, pipeline runs and drafts, and making API keys. Without one, they fail with `PLAN_REQUIRED` (exit code 4) and nothing is spent. A plan comes from a checkout, or from a trial code:
 
 ```bash

@@ -1,7 +1,7 @@
 import type { Transport } from '../transport'
 
-/** The apps the catalogue has skills for. */
-export type AgentSkillHost = 'unity' | 'unreal' | 'blender'
+/** What the catalogue has skills for: the apps, the Z3D engine's games, and any three.js game. */
+export type AgentSkillHost = 'unity' | 'z3d' | 'threejs' | 'unreal' | 'blender'
 
 /** A skill in the catalogue, without its files. */
 export interface AgentSkill {
@@ -34,7 +34,8 @@ export interface AgentSkillFiles extends Omit<AgentSkill, 'set'> {
 
 /**
  * The Skills for Agents catalogue (zetta3d.ai/agent-skills): playbooks for the Zetta 3D agent inside a
- * game engine or 3D app. They are plain text, kept in the project they are installed into.
+ * game engine or 3D app, and for coding agents making a Z3D engine or three.js game. They are kept in
+ * the project they are installed into.
  */
 export class AgentSkills {
   constructor(private readonly transport: Transport) {}

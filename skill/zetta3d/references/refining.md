@@ -7,6 +7,8 @@ The finishing tools work on any model:
 
 Each run makes a **new asset** and leaves the original untouched. They are paid commands, with the same flags as `generate`: `--dry-run`, `--max-credits`, `--yes`, `--idempotency-key`, `--wait`, `--timeout`, `--out`, `--format`, `--title`, `--tag` and `--visibility`. Finishing tools need a paid plan.
 
+**Free in the browser.** On the website, three tools run on your own computer and are free on every plan: [Zetta R1 Flash](https://zetta3d.ai/3d-studio?tool=retopologize) for retopology, [Smart UV Flash](https://zetta3d.ai/3d-studio?tool=smart-uv) for UVs, and [Watertight](https://zetta3d.ai/3d-studio?tool=watertight), which closes the gaps in a solid object. They have no command here. What you save there lands in the same library, so every command below takes it.
+
 ```bash
 zetta refine <tool> <asset-id | file.glb | url> [options]
 ```

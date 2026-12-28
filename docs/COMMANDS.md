@@ -2203,9 +2203,9 @@ Kind: local only · not an MCP tool
 
 ### `zetta skill search`
 
-List the skills for the Zetta 3D agent inside your engine (Skills for Agents), or search them.
+List the skills for agents that make games (Skills for Agents): Unity, Z3D Engine and three.js. Or search them.
 
-The same catalogue as zetta3d.ai/agent-skills: playbooks for the Zetta 3D agent in the Unity Editor, some grouped in sets. Add one to a Unity project with `zetta skill add`. For the skill that teaches coding agents this CLI, see `zetta skill install`.
+The same catalogue as zetta3d.ai/agent-skills: playbooks for the Zetta 3D agent in the Unity Editor, and for coding agents making a Z3D Engine or three.js game. Some are grouped in sets. Each skill and set comes with the command that adds it (`add`; null when z3d has it already, or nothing adds it yet). For the skill that teaches coding agents this CLI, see `zetta skill install`.
 
 ```
 zetta skill search [words...] [flags]
@@ -2216,20 +2216,21 @@ Kind: reads only · not an MCP tool
 | Argument / flag | Type | Description |
 |---|---|---|
 | `<words>` | string (repeatable) | Words a skill or its set must have, such as vfx. |
-| `--host` | `unity` \| `unreal` \| `blender` | Only skills for this app: unity, unreal or blender. |
+| `--host` | `unity` \| `z3d` \| `threejs` \| `unreal` \| `blender` | Only skills for this: unity, z3d (Z3D Engine games), threejs (any three.js game), unreal or blender. |
 
 Examples:
 
 ```bash
 zetta skill search
 zetta skill search lighting --host unity
+zetta skill search --host threejs
 ```
 
 ### `zetta skill add`
 
-Add skills from the catalogue to a Unity project, for the Zetta 3D agent in the Unity Editor.
+Add Unity skills from the catalogue to a Unity project, for the Zetta 3D agent in the Unity Editor.
 
-Names are skills or whole sets, as `zetta skill search` lists them. Each skill goes to Assets/Zetta3D/Skills/<name>/, where the Zetta 3D plugin finds it; run it again to update.
+Names are Unity skills or whole sets, as `zetta skill search --host unity` lists them. Each skill goes to Assets/Zetta3D/Skills/<name>/, where the Zetta 3D plugin finds it; run it again to update.
 Files are plain text (Markdown, text, JSON, YAML), checked before anything is written. Only those folders are touched, and an updated skill replaces the copy there, your own edits to it included.
 Needs a browser sign-in (`zetta auth login`): an API key cannot read the files.
 
