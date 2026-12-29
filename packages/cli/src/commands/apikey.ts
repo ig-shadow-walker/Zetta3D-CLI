@@ -1,5 +1,6 @@
 import type { ApiKeySummary, ApiKeyUsage, ApiRequestEntry, ZettaClient } from '@zetta3d/sdk'
 import { z } from 'zod'
+import { aiCredits } from '../core/ai-credits'
 import { defineCommand } from '../core/define'
 import { usageError } from '../core/errors'
 import { table } from '../core/output'
@@ -141,7 +142,7 @@ export const apikeyRevoke = defineCommand({
 
 export const apikeyUsage = defineCommand({
   path: ['apikey', 'usage'],
-  summary: 'What your API keys did: requests, errors, jobs, credits and AI tokens over recent days.',
+  summary: 'What your API keys did: requests, errors, jobs, 3D credits and AI credits over recent days.',
   description: 'Needs a browser sign-in. Covers every key unless --key names one.',
   kind: 'read',
   input: z.object({
@@ -161,7 +162,7 @@ export const apikeyUsage = defineCommand({
       `  requests:     ${r.requests.toLocaleString('en')} (${r.errors.toLocaleString('en')} failed)`,
       `  made:         ${r.jobs} 3D job${r.jobs === 1 ? '' : 's'}, ${r.pictures} picture${r.pictures === 1 ? '' : 's'}, ${r.pipelineRuns} pipeline run${r.pipelineRuns === 1 ? '' : 's'}`,
       `  3D credits:   ${r.credits.net.toLocaleString('en')} net (${r.credits.charged.toLocaleString('en')} charged, ${r.credits.refunded.toLocaleString('en')} refunded)`,
-      `  AI tokens:    ${r.aiTokens.toLocaleString('en')}`,
+      `  AI credits:   ${aiCredits(r.aiTokens)}`,
       ...(r.byOperation.length ? ['', table(r.byOperation, [['operationType', 'operation'], 'credits', 'count'])] : []),
       ...(r.truncated ? ['', 'Partial: the window held more jobs than could be read, so these are lower bounds.'] : []),
     ].join('\n'),

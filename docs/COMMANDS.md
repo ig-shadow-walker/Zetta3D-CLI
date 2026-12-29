@@ -97,7 +97,7 @@ Kind: reads only · MCP tool `account_show`
 
 Your credit balances, per pool.
 
-3D credits pay for generations and finishing tools (1 credit = €0.01). AI tokens pay for the agents and AI helpers such as auto-tagging. `canSpend` is true on a plan (or a running trial); a free account (`canSpend` false) spends its free 3D credits on Zetta N2 models only.
+3D credits pay for generations and finishing tools (1 credit = €0.01). AI credits are a separate balance: they pay for the agents and AI helpers such as auto-tagging. With --json that balance (`ai`) is in AI tokens, 15,000 to one AI credit. `canSpend` is true on a plan (or a running trial); a free account (`canSpend` false) spends its free 3D credits on Zetta N2 models only.
 
 ```
 zetta account credits [flags]
@@ -110,7 +110,8 @@ Kind: reads only · MCP tool `account_credits`
 Your usage history (what was charged and refunded, and where), or this period’s totals with --breakdown.
 
 Entries are newest first, each with where it was spent (web, unity, blender, unreal, pipeline, cli or api) and, for AI turns, the tier.
---breakdown sums this billing period (the last 30 days without a subscription) by feature, and AI tokens also by tier.
+--breakdown sums this billing period (the last 30 days without a subscription) by feature, and AI credits also by tier.
+With --json, amounts of the AI balance are in AI tokens: 15,000 are one AI credit.
 
 ```
 zetta account usage [flags]
@@ -120,7 +121,7 @@ Kind: reads only · MCP tool `account_usage`
 
 | Argument / flag | Type | Description |
 |---|---|---|
-| `--meter` | `credits` \| `ai-tokens` | One balance only: 3D credits or AI tokens (default: both; with --breakdown, credits). |
+| `--meter` | `credits` \| `ai-credits` \| `ai-tokens` | One balance only: 3D credits or AI credits (ai-tokens is the older name; default: both; with --breakdown, credits). |
 | `--breakdown` | boolean | Totals for this billing period by feature (and AI tier) instead of the entry list. |
 | `--limit` | number | Entries per page (max 100). |
 | `--before` | string | Show entries older than this cursor (the `nextCursor` of the previous page). |
@@ -129,8 +130,8 @@ Kind: reads only · MCP tool `account_usage`
 Examples:
 
 ```bash
-zetta account usage --meter ai-tokens
-zetta account usage --breakdown --meter ai-tokens
+zetta account usage --meter ai-credits
+zetta account usage --breakdown --meter ai-credits
 ```
 
 ### `zetta account redeem`
@@ -308,7 +309,7 @@ Kind: **destructive** · MCP tool `apikey_revoke`
 
 ### `zetta apikey usage`
 
-What your API keys did: requests, errors, jobs, credits and AI tokens over recent days.
+What your API keys did: requests, errors, jobs, 3D credits and AI credits over recent days.
 
 Needs a browser sign-in. Covers every key unless --key names one.
 
@@ -364,7 +365,7 @@ Plans, Agent plans, subscription, checkout and billing portal links.
 
 3D plans, credit packs and Agent plans, with what each includes.
 
-Free accounts get free credits for Zetta N2 models and 10 free pictures; every other engine, the finishing tools, pipelines and more pictures need a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.
+Free accounts get free credits for Zetta N2 models and 10 free pictures; every other engine, the finishing tools, pipelines and more pictures need a 3D plan (or a trial code). Agent plans add AI credits for the agents every month, on their own or beside a 3D plan, billed monthly. With --json the amounts are in AI tokens (`aiTokens`): 15,000 are one AI credit.
 
 ```
 zetta billing plans [flags]
@@ -1145,7 +1146,7 @@ zetta asset replace 1250 ./rig.fbx --format fbx --yes
 
 ### `zetta asset auto-tag`
 
-Suggest a category and tags for an asset with AI (paid plans; uses AI tokens).
+Suggest a category and tags for an asset with AI (paid plans; uses AI credits).
 
 Looks at the asset’s thumbnail, or at up to 4 pictures you pass with --frame. Add --apply to save the tags.
 
@@ -1535,7 +1536,7 @@ Kind: local only · not an MCP tool
 
 Describe a recipe in your own words: an AI drafts it (or changes one) and prints it as a recipe.
 
-Uses AI tokens and needs a paid plan (at most 10 a minute). Nothing is saved unless you add --create (a new pipeline) or --update <id>. With --from <pipeline id | recipe file> the AI changes that recipe as asked — keeping its steps and settings — instead of drafting a new one; --update <id> changes that pipeline (unless --from names another). Save the printed recipe with `--output text > recipe.yaml`.
+Uses AI credits and needs a paid plan (at most 10 a minute). Nothing is saved unless you add --create (a new pipeline) or --update <id>. With --from <pipeline id | recipe file> the AI changes that recipe as asked — keeping its steps and settings — instead of drafting a new one; --update <id> changes that pipeline (unless --from names another). Save the printed recipe with `--output text > recipe.yaml`.
 
 ```
 zetta pipeline draft <description> [flags]

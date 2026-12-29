@@ -2,6 +2,7 @@ import type { AgentPlanPrice, CreditPool, Pricing, PublicUser, UsageMeter, Usage
 import { COMPANY_SIZES } from '@zetta3d/sdk'
 import { z } from 'zod'
 import { openBrowser } from '../auth/browser'
+import { aiCredits } from '../core/ai-credits'
 import type { Context } from '../core/context'
 import { defineCommand } from '../core/define'
 import { cliError, usageError } from '../core/errors'
@@ -25,10 +26,8 @@ const hasPlan = (plan: string | null | undefined) => Boolean(plan) && plan !== '
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '-')
 const num = (n: number) => n.toLocaleString('en')
 
-/*
- * AI TOKENS ONLY, NO HOURS (2026-11-28). This used to print "≈ N h" beside every token figure, as the
- * website did; real use spent tokens about eight times faster than that estimate, so both dropped it.
- */
+/** A balance as people read it: AI credits, never hours (2026-11-28), since real use spent far faster than that estimate. */
+const inAiCredits = (pool: ReturnType<typeof credits>['ai']) => Object.fromEntries(Object.entries(pool).map(([name, tokens]) => [name, aiCredits(tokens)]))
 
 const noPlanNote = (trialAvailable: boolean) =>
   `Free account: your free credits make Zetta N2 models (\`zetta generate --engine n2\`), and you have 10 free pictures (\`zetta catalog entitlements\` shows how many are left). Everything else needs a plan: \`zetta billing plans\`${trialAvailable ? ', or redeem a trial code with `zetta account redeem <code>`' : ''}.`
@@ -79,7 +78,7 @@ export const accountShow = defineCommand({
   text: (r: ShowResult) =>
     [
       `${r.email} · ${r.plan} plan${r.trial ? ' (trial)' : ''}${r.agentPlan ? ' · Agent plan' : ''}${r.earlyAccess ? ' · early access' : ''}`,
-      `3D credits: ${num(r.credits.threeD.total)}   AI tokens: ${num(r.credits.ai.total)}`,
+      `3D credits: ${num(r.credits.threeD.total)}   AI credits: ${aiCredits(r.credits.ai.total)}`,
       r.trial ? `Free trial of ${r.trial.plan} until ${day(r.trial.endsAt)}. Subscribe before then to keep it: \`zetta billing plans\`.` : '',
       hasPlan(r.plan) ? '' : noPlanNote(r.trialAvailable),
       !r.onboardingDone && r.onboardingBonus > 0 ? `Tip: \`zetta account onboarding\` pays a one-time bonus of ${num(r.onboardingBonus)} 3D credits.` : '',
@@ -92,7 +91,7 @@ export const accountCredits = defineCommand({
   path: ['account', 'credits'],
   summary: 'Your credit balances, per pool.',
   description:
-    '3D credits pay for generations and finishing tools (1 credit = €0.01). AI tokens pay for the agents and AI helpers such as auto-tagging. `canSpend` is true on a plan (or a running trial); a free account (`canSpend` false) spends its free 3D credits on Zetta N2 models only.',
+    '3D credits pay for generations and finishing tools (1 credit = €0.01). AI credits are a separate balance: they pay for the agents and AI helpers such as auto-tagging. With --json that balance (`ai`) is in AI tokens, 15,000 to one AI credit. `canSpend` is true on a plan (or a running trial); a free account (`canSpend` false) spends its free 3D credits on Zetta N2 models only.',
   kind: 'read',
   input: z.object({}),
   async run(ctx) {
@@ -105,7 +104,7 @@ export const accountCredits = defineCommand({
       table(
         [
           { pool: '3D credits', ...r.threeD },
-          { pool: 'AI tokens', ...r.ai },
+          { pool: 'AI credits', ...inAiCredits(r.ai) },
         ],
         ['pool', 'total', 'monthly', ['bonusMonthly', 'monthly bonus'], 'bonus', 'purchased'],
       ),
@@ -117,7 +116,8 @@ export const accountCredits = defineCommand({
       .join('\n'),
 })
 
-const METERS = { credits: 'three_d_credit', 'ai-tokens': 'ai_token' } as const satisfies Record<string, UsageMeter>
+/** `ai-tokens` is what it was called before AI credits; both name the same balance. */
+const METERS = { credits: 'three_d_credit', 'ai-credits': 'ai_token', 'ai-tokens': 'ai_token' } as const satisfies Record<string, UsageMeter>
 const meterLabel = (meter: string) => (meter === 'three_d_credit' ? '3d_credits' : meter === 'ai_token' ? 'ai_tokens' : meter)
 
 /** Our own fields only: refund reasons can quote upstream error codes. */
@@ -158,17 +158,18 @@ export const accountUsage = defineCommand({
   summary: 'Your usage history (what was charged and refunded, and where), or this period’s totals with --breakdown.',
   description: [
     'Entries are newest first, each with where it was spent (web, unity, blender, unreal, pipeline, cli or api) and, for AI turns, the tier.',
-    '--breakdown sums this billing period (the last 30 days without a subscription) by feature, and AI tokens also by tier.',
+    '--breakdown sums this billing period (the last 30 days without a subscription) by feature, and AI credits also by tier.',
+    'With --json, amounts of the AI balance are in AI tokens: 15,000 are one AI credit.',
   ].join('\n'),
   kind: 'read',
   input: z.object({
-    meter: z.enum(['credits', 'ai-tokens']).optional().describe('One balance only: 3D credits or AI tokens (default: both; with --breakdown, credits).'),
+    meter: z.enum(['credits', 'ai-credits', 'ai-tokens']).optional().describe('One balance only: 3D credits or AI credits (ai-tokens is the older name; default: both; with --breakdown, credits).'),
     breakdown: z.boolean().optional().describe('Totals for this billing period by feature (and AI tier) instead of the entry list.'),
     limit: z.number().int().min(1).max(100).optional().describe('Entries per page (max 100).'),
     before: z.string().optional().describe('Show entries older than this cursor (the `nextCursor` of the previous page).'),
     all: z.boolean().optional().describe('Fetch every page.'),
   }),
-  examples: ['zetta account usage --meter ai-tokens', 'zetta account usage --breakdown --meter ai-tokens'],
+  examples: ['zetta account usage --meter ai-credits', 'zetta account usage --breakdown --meter ai-credits'],
   async run(ctx, input): Promise<BreakdownResult | HistoryResult> {
     const client = await ctx.client()
     const meter = input.meter ? METERS[input.meter] : undefined
@@ -196,18 +197,19 @@ export const accountUsage = defineCommand({
   },
   text: (r: BreakdownResult | HistoryResult) => {
     if ('breakdown' in r) {
-      const unit = r.meter === 'ai_tokens' ? 'AI tokens' : '3D credits'
+      const ai = r.meter === 'ai_tokens'
+      const amounts = <T extends { amount: number }>(rows: T[]) => (ai ? rows.map((row) => ({ ...row, amount: aiCredits(row.amount) })) : rows)
       return [
-        `${unit} since ${day(r.since)}: ${num(r.total)} net`,
+        `${ai ? 'AI credits' : '3D credits'} since ${day(r.since)}: ${ai ? aiCredits(r.total) : num(r.total)} net`,
         '',
-        table(r.byOperation, ['operation', 'amount', 'count']),
-        ...(r.byTier.length ? ['', 'By tier:', table(r.byTier, ['tier', 'amount', 'count'])] : []),
+        table(amounts(r.byOperation), ['operation', 'amount', 'count']),
+        ...(r.byTier.length ? ['', 'By tier:', table(amounts(r.byTier), ['tier', 'amount', 'count'])] : []),
         ...(r.truncated ? ['', 'Partial: more entries than could be read, so these are lower bounds.'] : []),
       ].join('\n')
     }
     const withTier = r.entries.some((e) => e.tier)
     return `${table(
-      r.entries.map((e) => ({ ...e, tier: e.tier ? `${e.tier}${e.thinking ? ` · ${e.thinking}` : ''}` : '' })),
+      r.entries.map((e) => ({ ...e, ...(e.meter === 'ai_tokens' ? { meter: 'ai_credits', amount: aiCredits(e.amount) } : {}), tier: e.tier ? `${e.tier}${e.thinking ? ` · ${e.thinking}` : ''}` : '' })),
       ['date', 'meter', 'type', 'amount', 'operation', 'origin', ...(withTier ? ['tier'] : []), 'subject'],
     )}${r.nextCursor ? `\nMore: --before ${r.nextCursor}` : ''}`
   },
@@ -462,7 +464,7 @@ export const billingPlans = defineCommand({
   path: ['billing', 'plans'],
   summary: '3D plans, credit packs and Agent plans, with what each includes.',
   description:
-    'Free accounts get free credits for Zetta N2 models and 10 free pictures; every other engine, the finishing tools, pipelines and more pictures need a 3D plan (or a trial code). Agent plans add AI tokens for the agents every month, on their own or beside a 3D plan, billed monthly.',
+    'Free accounts get free credits for Zetta N2 models and 10 free pictures; every other engine, the finishing tools, pipelines and more pictures need a 3D plan (or a trial code). Agent plans add AI credits for the agents every month, on their own or beside a 3D plan, billed monthly. With --json the amounts are in AI tokens (`aiTokens`): 15,000 are one AI credit.',
   kind: 'read',
   auth: false,
   input: z.object({}),
@@ -498,8 +500,8 @@ export const billingPlans = defineCommand({
     [
       '3D plans:',
       table(
-        r.plans.map((p) => ({ ...p, monthly: p.monthly?.price ?? '-', yearly: p.yearly?.price ?? '-' })),
-        ['plan', 'name', 'monthly', 'yearly', ['threeDCredits', '3d credits/mo'], ['aiTokens', 'ai tokens/mo']],
+        r.plans.map((p) => ({ ...p, aiTokens: aiCredits(Number(p.aiTokens ?? 0)), monthly: p.monthly?.price ?? '-', yearly: p.yearly?.price ?? '-' })),
+        ['plan', 'name', 'monthly', 'yearly', ['threeDCredits', '3d credits/mo'], ['aiTokens', 'ai credits/mo']],
       ),
       '',
       'Credit packs (one-time, on top of a plan):',
@@ -507,10 +509,10 @@ export const billingPlans = defineCommand({
       ...(r.agentPlans.length
         ? [
             '',
-            'Agent plans (AI tokens for the agents, monthly):',
+            'Agent plans (AI credits for the agents, monthly):',
             table(
-              r.agentPlans.map((a) => ({ ...a, aiTokens: num(a.aiTokens) })),
-              ['name', ['aiTokens', 'ai tokens/mo'], ['price', 'per month']],
+              r.agentPlans.map((a) => ({ ...a, aiTokens: aiCredits(a.aiTokens) })),
+              ['name', ['aiTokens', 'ai credits/mo'], ['price', 'per month']],
             ),
           ]
         : []),
@@ -581,9 +583,9 @@ export const billingSubscription = defineCommand({
       `Plan: ${r.plan}${r.status ? ` · ${r.status}` : ''}${renew(r.cancelAtPeriodEnd, r.currentPeriodEnd)}`,
       unpaid(r.status) ? 'The last payment failed, so the plan is paused. Update your card: `zetta billing portal`.' : '',
       a
-        ? `Agent plan: ${a.name ? `${a.name} · ` : ''}${num(a.tokens)} AI tokens a month${a.status ? ` · ${a.status}` : ''}${renew(a.cancelAtPeriodEnd, a.currentPeriodEnd)}`
+        ? `Agent plan: ${a.name ? `${a.name} · ` : ''}${aiCredits(a.tokens)} AI credits a month${a.status ? ` · ${a.status}` : ''}${renew(a.cancelAtPeriodEnd, a.currentPeriodEnd)}`
         : 'Agent plan: none (see `zetta billing plans`)',
-      a && unpaid(a.status) ? "The Agent plan's last payment failed, so its tokens are paused. Update your card: `zetta billing portal`." : '',
+      a && unpaid(a.status) ? "The Agent plan's last payment failed, so its AI credits are paused. Update your card: `zetta billing portal`." : '',
       r.manageable ? 'Manage or cancel: zetta billing portal' : '',
     ]
       .filter(Boolean)
@@ -687,7 +689,7 @@ export const billingAgentPlan = defineCommand({
       const ok =
         ctx.interactive &&
         (await ctx.confirm(
-          `Switch your Agent plan to ${row.name} (${row.price} a month, ${num(row.aiTokens)} AI tokens)? The difference for the rest of this period is charged to your card now.`,
+          `Switch your Agent plan to ${row.name} (${row.price} a month, ${aiCredits(row.aiTokens)} AI credits)? The difference for the rest of this period is charged to your card now.`,
         ))
       if (!ok) throw usageError(ctx.interactive ? 'Cancelled; nothing changed.' : 'This charges your card. Pass --yes to switch without a terminal.')
     }
@@ -695,7 +697,7 @@ export const billingAgentPlan = defineCommand({
     return { changed: true, agentPlan: row }
   },
   text: (r: { agentPlan: ReturnType<typeof agentPlanRow> }) =>
-    `Switched to ${r.agentPlan.name}: ${num(r.agentPlan.aiTokens)} AI tokens a month, ${r.agentPlan.price} a month.\nThe difference for the rest of this period was charged to your card (or credited, for a smaller plan); the new tokens arrive once the payment is confirmed.`,
+    `Switched to ${r.agentPlan.name}: ${aiCredits(r.agentPlan.aiTokens)} AI credits a month, ${r.agentPlan.price} a month.\nThe difference for the rest of this period was charged to your card (or credited, for a smaller plan); the new AI credits arrive once the payment is confirmed.`,
 })
 
 export const billingPortal = defineCommand({

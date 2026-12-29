@@ -53,7 +53,7 @@ How downloads work:
 ```bash
 zetta asset rename 1234 "Lounge chair"
 zetta asset tag 1234 --add furniture --add hero      # --remove x, or --set a,b to replace all
-zetta asset auto-tag 1234 --apply                    # suggests a category and tags with AI (paid plans; uses AI tokens)
+zetta asset auto-tag 1234 --apply                    # suggests a category and tags with AI (paid plans; uses AI credits)
 zetta asset share 1234                               # public; prints the link
 zetta asset unshare 1234                             # private again (paid plans)
 zetta asset get 17 --public                          # read anyone's shared asset, no sign-in needed

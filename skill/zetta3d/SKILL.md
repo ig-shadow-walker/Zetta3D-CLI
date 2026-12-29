@@ -44,7 +44,7 @@ paid plan and fails with PLAN_REQUIRED (exit 4). Tell the user: `zetta billing p
 `zetta account redeem <code>` for a trial.
 
 Paid commands: `generate`, `refine *`, `splat create`, `splat export`, `pipeline run/batch`.
-AI tokens (not credits): `pipeline draft`, `asset auto-tag`, `asset rig-check`.
+AI credits (a separate balance from 3D credits; --json counts it in AI tokens, 15,000 to one AI credit — tell the user AI credits): `pipeline draft`, `asset auto-tag`, `asset rig-check`.
 Pictures (`image generate/edit/compose`) are unlimited on a paid plan; a free account's 10 run out
 with FREE_IMAGES_USED. 2K/4K, the pro engine and `asset texture-map` need a paid plan.
 

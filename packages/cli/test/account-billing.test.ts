@@ -352,7 +352,7 @@ describe('billing', () => {
     const run = await zetta(['billing', 'subscription'], { fetch, env: withKey })
     expect(run.json().aiAddOn).toMatchObject({ name: 'Agent Plus', tokens: 21_500_000, cancelAtPeriodEnd: true })
     const text = await zetta(['billing', 'subscription'], { fetch, env: session, tty: true })
-    expect(text.stdout).toContain('Agent plan: Agent Plus · 21,500,000 AI tokens a month')
+    expect(text.stdout).toContain('Agent plan: Agent Plus · 1,433 AI credits a month')
     expect(text.stdout).toContain('ends 2026-12-20')
   })
 

@@ -430,7 +430,7 @@ async function framesFor(ctx: Context, id: number, frameFiles: string[] | undefi
 
 export const assetAutoTag = defineCommand({
   path: ['asset', 'auto-tag'],
-  summary: 'Suggest a category and tags for an asset with AI (paid plans; uses AI tokens).',
+  summary: 'Suggest a category and tags for an asset with AI (paid plans; uses AI credits).',
   description: 'Looks at the asset’s thumbnail, or at up to 4 pictures you pass with --frame. Add --apply to save the tags.',
   kind: 'write',
   positionals: [{ name: 'id', required: true }],

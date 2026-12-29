@@ -21,7 +21,7 @@ const HINTS: Record<string, string> = {
   PLAN_REQUIRED:
     'Free accounts make plain models with Zetta N2 (`zetta generate --engine n2`) from their free credits, and 10 free pictures (`zetta image generate`); everything else needs a plan. See `zetta billing plans` and subscribe with `zetta billing checkout <plan>`, or redeem a trial code with `zetta account redeem <code>`.',
   INSUFFICIENT_CREDITS: 'Check your balance with `zetta account credits`; top up with `zetta billing checkout`.',
-  INSUFFICIENT_AI_TOKENS: 'Your AI tokens for this period are used up. See `zetta account usage --meter ai-tokens`; an Agent plan adds more: `zetta billing plans`.',
+  INSUFFICIENT_AI_TOKENS: 'Your AI credits for this period are used up. See `zetta account usage --meter ai-credits`; an Agent plan adds more: `zetta billing plans`.',
   SPEND_LIMIT: 'Raise the limit with --max-credits <n>, or check the price first with --dry-run.',
   SPEND_NOT_CONFIRMED: 'Pass --yes to confirm, or --max-credits <n> to allow up to n credits.',
   PLAN_CAPABILITY_REQUIRED: 'See what your plan allows with `zetta catalog entitlements`, and plans with `zetta billing plans`.',

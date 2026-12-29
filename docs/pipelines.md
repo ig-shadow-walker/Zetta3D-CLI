@@ -64,7 +64,7 @@ steps:
 
 ## Describe a recipe
 
-An AI can draft a recipe from a description, or change an existing one. It uses AI tokens and needs a paid plan (at most 10 a minute). Nothing is saved unless you ask:
+An AI can draft a recipe from a description, or change an existing one. It uses AI credits and needs a paid plan (at most 10 a minute). Nothing is saved unless you ask:
 
 ```bash
 zetta pipeline draft "a game-ready character from a photo, rigged for Unity" --output text > recipe.yaml

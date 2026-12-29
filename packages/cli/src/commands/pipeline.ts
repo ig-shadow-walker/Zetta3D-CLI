@@ -728,7 +728,7 @@ export const pipelineDraft = defineCommand({
   path: ['pipeline', 'draft'],
   summary: 'Describe a recipe in your own words: an AI drafts it (or changes one) and prints it as a recipe.',
   description:
-    'Uses AI tokens and needs a paid plan (at most 10 a minute). Nothing is saved unless you add --create (a new pipeline) or --update <id>. ' +
+    'Uses AI credits and needs a paid plan (at most 10 a minute). Nothing is saved unless you add --create (a new pipeline) or --update <id>. ' +
     'With --from <pipeline id | recipe file> the AI changes that recipe as asked — keeping its steps and settings — instead of drafting a new one; --update <id> changes that pipeline (unless --from names another). ' +
     'Save the printed recipe with `--output text > recipe.yaml`.',
   kind: 'write',

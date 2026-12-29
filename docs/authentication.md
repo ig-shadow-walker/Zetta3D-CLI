@@ -56,7 +56,7 @@ zetta apikey create ci                    # the key is shown once, never again
 zetta apikey create laptop --save         # saves it as this profile's sign-in instead of printing it
 zetta apikey list                         # id, name, hint (zk_live_Ab3x…wxyz), created and last used
 zetta apikey revoke 12                    # asks first; --yes without a terminal
-zetta apikey usage --key ci --days 7      # requests, errors, jobs, credits and AI tokens
+zetta apikey usage --key ci --days 7      # requests, errors, jobs, 3D credits and AI credits
 zetta apikey logs --errors --limit 100    # requests made with your keys, newest first
 ```
 
@@ -176,7 +176,7 @@ Some details:
 - **`account show`** has `trial` (the plan and end date while a trial runs), `trialAvailable` (a trial code can still be redeemed) and `agentPlan` (an Agent plan is in force).
 - **`account credits`** has `canSpend`, which is `false` on a free account (its 3D credits pay for Zetta N2 models only).
 - **`account usage`** lists entries newest first. Each says where it was spent (`origin`: web, unity, blender, unreal, pipeline, cli or api) and, for AI turns, the tier. `--meter credits|ai-tokens` shows one balance.
-- **`--breakdown`** sums this billing period (the last 30 days without a subscription) by feature, and AI tokens also by tier. It takes only `--meter` (default `credits`).
+- **`--breakdown`** sums this billing period (the last 30 days without a subscription) by feature, and AI credits also by tier. It takes only `--meter` (default `credits`). With `--json`, the AI balance is counted in AI tokens: 15,000 are one AI credit.
 - **`account connections`** lists each plugin and CLI with its version, its host app's version, and when it was first and last seen.
 - **`account onboarding`** answers the five onboarding questions. Only some plans pay a bonus for it; `account show` says whether one is waiting.
 
@@ -184,7 +184,7 @@ Some details:
 
 | Command | What it does |
 |---|---|
-| `billing plans` | 3D plans, credit packs, and Agent plans (AI tokens for the agents, every month) |
+| `billing plans` | 3D plans, credit packs, and Agent plans (AI credits for the agents, every month) |
 | `billing checkout <plan> [--yearly]` | A link to buy a 3D plan |
 | `billing checkout --pack <credits>` | A link to buy a credit pack, on top of a plan |
 | `billing checkout --agent <name>` | A link to buy an Agent plan. Agent plans are monthly only, so no `--yearly`. An account has one at a time |
